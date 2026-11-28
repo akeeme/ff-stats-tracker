@@ -38,7 +38,7 @@ export function Glyph({ r, size = 22 }: { r: ReactionType; size?: number }) {
 
 const smile = <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="12" r="8" /><path d="M8 14s1 1.6 3 1.6 3-1.6 3-1.6M8.5 9.5h.01M13.5 9.5h.01M20 3v5M17.5 5.5h5" /></svg>
 
-/** One small button per card ("🔥 12"). Opens a sheet: reactions on this card, then the full set. */
+/** Add button always first, then a "🔥 12" summary once the card has reactions. Both open the sheet. */
 export function Reactions({ target, label }: { target: string; label: string }) {
   const qc = useQueryClient()
   const key = ['rx', target]
@@ -76,19 +76,23 @@ export function Reactions({ target, label }: { target: string; label: string }) 
     return (
       <button key={r.code} type="button" className="rx-pick" aria-pressed={on} onClick={() => toggle.mutate(r.code)}
         aria-label={`${r.label}${n ? `, ${n}` : ''}${on ? ', yours, tap to remove' : ''}`}>
-        <Glyph r={r} size={28} />{n !== undefined && <b>{n}</b>}
+        <span><Glyph r={r} size={28} />{n !== undefined && <b>{n}</b>}</span>
+        <small className="rx-pick-n" aria-hidden="true">{r.label}</small>
       </button>
     )
   }
 
   return (
     <>
-      <button type="button" className="rx-rbtn" aria-haspopup="dialog" data-mine={c.mine.length > 0 || undefined}
-        aria-label={`Reactions on ${label}: ${total}. Add a reaction`}
-        onClick={e => { e.stopPropagation(); dlg.current?.showModal() }}>
-        {top.length ? top.map(r => <Glyph key={r.code} r={r} size={16} />) : smile}
-        <span>{total || ''}</span>
-      </button>
+      <span className="rx-rrow">
+        <button type="button" className="rx-rbtn" aria-haspopup="dialog" aria-label={`Add a reaction to ${label}`}
+          onClick={e => { e.stopPropagation(); dlg.current?.showModal() }}>{smile}</button>
+        {total > 0 && <button type="button" className="rx-rbtn" aria-haspopup="dialog" data-mine={c.mine.length > 0 || undefined}
+          aria-label={`Reactions on ${label}: ${total}`}
+          onClick={e => { e.stopPropagation(); dlg.current?.showModal() }}>
+          {top.map(r => <Glyph key={r.code} r={r} size={16} />)}<span>{total}</span>
+        </button>}
+      </span>
       <dialog ref={dlg} className="rx-sheet" aria-label={`React to ${label}`}
         onClick={e => { if (e.target === e.currentTarget) dlg.current?.close() }}>
         <div className="rx-sheet-in">

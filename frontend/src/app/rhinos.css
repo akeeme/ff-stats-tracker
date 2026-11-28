@@ -97,6 +97,7 @@ a.rx-card{display:block;color:inherit;text-decoration:none}
 .rx-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .rx-bar>a{color:inherit;text-decoration:none}
 .rx-rbtn{display:inline-flex;align-items:center;gap:4px;min-height:32px;min-width:44px;font:inherit;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--rx-txt);background:rgba(255,255,255,.07);border:1px solid var(--rx-line);border-radius:999px;padding:4px 10px;cursor:pointer;touch-action:manipulation}
+.rx-rrow{display:inline-flex;gap:6px;flex:none}
 .rx-rbtn[data-mine]{border-color:var(--rx-acc);background:rgba(224,50,43,.16)}
 .rx-rbtn svg{color:var(--rx-mut)}
 .rx-rbtn:focus-visible,.rx-pick:focus-visible,.rx-x:focus-visible{outline:2px solid var(--rx-gold);outline-offset:2px}
@@ -114,8 +115,10 @@ a.rx-card{display:block;color:inherit;text-decoration:none}
 .rx-sheet-k{margin:14px 0 8px;font-size:11px;font-weight:800;color:var(--rx-mut);text-transform:uppercase;letter-spacing:.5px}
 .rx-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
 .rx-picks.used{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
-.rx-pick{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;font:inherit;color:var(--rx-txt);background:#1e2025;border:1px solid var(--rx-line);border-radius:14px;cursor:pointer;touch-action:manipulation}
+.rx-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:52px;padding:4px;font:inherit;color:var(--rx-txt);background:#1e2025;border:1px solid var(--rx-line);border-radius:14px;cursor:pointer;touch-action:manipulation}
+.rx-pick>span{display:flex;align-items:center;gap:6px}
 .rx-pick b{font-size:14px;font-variant-numeric:tabular-nums}
+.rx-pick-n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:600;line-height:1.2;color:var(--rx-mut)}
 .rx-pick[aria-pressed=true]{border-color:var(--rx-acc);background:rgba(224,50,43,.2)}
 /* hashtags */
 .rx-tags{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:8px;font-size:12px;font-weight:700;color:var(--rx-gold)}
