@@ -233,8 +233,10 @@ a.rx-card{display:block;color:inherit;text-decoration:none}
 .rx-table tr.rx-h2h td{background:#0b0c0e;text-align:left;padding:6px 12px 10px}
 .rx-h2h div{display:flex;gap:10px;align-items:baseline;padding:4px 0;font-size:13px}
 .rx-h2h div span{flex:1}.rx-h2h div small{color:var(--rx-mut)}
-.rx-di{display:inline-block;vertical-align:middle;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--rx-gold);border:1px solid rgba(245,179,1,.45);border-radius:6px;padding:1px 5px;line-height:1.4;white-space:nowrap}
-.rx-di small{font-size:10px;text-transform:none;letter-spacing:0;color:var(--rx-gold)}
+/* middle sits ~0.12em low next to digits/caps; the nudge centers it without growing the line */
+.rx-di{display:inline-block;vertical-align:middle;position:relative;top:-.12em;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--rx-gold);border:1px solid rgba(245,179,1,.45);border-radius:6px;padding:1px 5px;line-height:1.4;white-space:nowrap}
+.rx-who .rx-di{top:0} /* flex row already centers it */
+.rx-di small,.rx-row .rx-grow .rx-di small{font-size:10px;text-transform:none;letter-spacing:0;color:var(--rx-gold)}
 .rx-dinote{font-size:12px;padding-top:8px;padding-bottom:0}
 .rx-dihead{position:relative;margin-top:30px;border-top:1px solid var(--rx-line)}
 .rx-dihead::before{content:attr(data-label);position:absolute;top:-24px;left:14px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--rx-mut)}
