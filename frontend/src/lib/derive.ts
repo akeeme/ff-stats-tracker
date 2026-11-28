@@ -29,6 +29,32 @@ export const addLine = (a: Line, s: Partial<Record<StatKey, number>>): Line => {
 export const totalTD = (s: Partial<Record<StatKey, number>>) =>
   (s.passing_tds || 0) + (s.receiving_tds || 0) + (s.rushing_tds || 0) + (s.def_td || 0)
 
+/** Has a result. `completed` is the flag; non-zero scores or a winner cover rows saved before the flag was used
+ *  (most past games are completed=false in the DB). A real 0-0 only counts once it's marked completed. */
+export const isPlayed = (g: Game) => !!g.completed || !!g.team1_score || !!g.team2_score || !!g.winning_team_id
+export const hasUs = (g: Game) => g.team1_name === TEAM || g.team2_name === TEAM
+
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "19:30" -> "7:30 PM" */
+export const fmtTime = (t: string) => {
+  const [h, m] = t.split(':').map(Number)
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
+}
+/** "2026-11-29" -> "Sun, Nov 29" (wall-clock date, no time zone shift) */
+export const fmtDate = (d: string) => {
+  const [y, m, day] = d.split('-').map(Number)
+  return `${DOW[new Date(y, m - 1, day).getDay()]}, ${MON[m - 1]} ${day}`
+}
+/** Date/time line for the schedule. Every part is optional: "Sun, Nov 29 · 7:30 PM", "Sun, Nov 29 · Time TBD", "Date TBD". */
+export function when(g: Pick<Game, 'game_date' | 'start_time'>) {
+  if (!g.game_date) return g.start_time ? `${fmtTime(g.start_time)} · Date TBD` : 'Date TBD'
+  return `${fmtDate(g.game_date)} · ${g.start_time ? fmtTime(g.start_time) : 'Time TBD'}`
+}
+/** Sort key for a schedule: dated games by date/time, undated ones by week after them. */
+export const bySchedule = (a: Game, b: Game) => a.week - b.week ||
+  (a.game_date ?? '9999').localeCompare(b.game_date ?? '9999') || (a.start_time ?? '99').localeCompare(b.start_time ?? '99') || a.id - b.id
+
 export type Side = { us: number; them: number; opp: string; res: 'W' | 'L' | 'T'; isHome: boolean }
 export function side(g: Game): Side {
   const isHome = g.team1_name === TEAM
@@ -59,13 +85,16 @@ export function record(games: Game[], opts: { season?: number; regularOnly?: boo
 }
 export const fmtRecord = (r: { w: number; l: number; t: number }) => `${r.w}-${r.l}${r.t ? `-${r.t}` : ''}`
 
-// League table for one season. Only games involving the Rhinos are recorded, so other teams' computed
-// records are partial; a team row with record_manual=true shows its stored W/L instead.
+// League table for one season, regular-season games only. Nothing here writes to the stored team W/L.
+// Locked season (default, fromGames=false): every team shows its stored W-L-T, because other teams' league games may be
+//   only partly entered. The Rhinos row is the exception: all Rhinos games are tracked, so it is computed.
+// Unlocked (fromGames=true, the admin switched "records from games" on): every team is computed from the entered games.
+// In both modes a team row with record_manual=true keeps its stored W-L-T. Stored rows have manual=true and no PF/PA.
 export type StandingRow = { name: string; w: number; l: number; t: number; pf: number; pa: number; manual: boolean }
-export function standings(games: Game[], teams: (Team & { record_manual?: boolean })[], season: number): StandingRow[] {
+export function standings(games: Game[], teams: (Team & { record_manual?: boolean })[], season: number, fromGames = true): StandingRow[] {
   const rows = new Map<string, StandingRow>()
   const row = (name: string) => rows.get(name) ?? rows.set(name, { name, w: 0, l: 0, t: 0, pf: 0, pa: 0, manual: false }).get(name)!
-  for (const g of games.filter(x => x.season === season && x.game_type === 'regular')) {
+  for (const g of games.filter(x => x.season === season && x.game_type === 'regular' && isPlayed(x))) {
     for (const [n, a, b] of [[g.team1_name, g.team1_score, g.team2_score], [g.team2_name, g.team2_score, g.team1_score]] as const) {
       const r = row(n)
       r[a > b ? 'w' : a < b ? 'l' : 't']++
@@ -75,10 +104,24 @@ export function standings(games: Game[], teams: (Team & { record_manual?: boolea
   }
   for (const t of teams.filter(x => x.season === season && !x.is_deleted)) {
     const r = row(t.name)
-    if (t.record_manual) Object.assign(r, { w: t.wins, l: t.losses, t: t.ties, manual: true })
+    if (t.record_manual || (!fromGames && t.name !== TEAM)) Object.assign(r, { w: t.wins, l: t.losses, t: t.ties, pf: 0, pa: 0, manual: true })
   }
   const pct = (r: StandingRow) => (r.w + r.t / 2) / Math.max(1, r.w + r.l + r.t)
   return [...rows.values()].sort((a, b) => pct(b) - pct(a) || b.w - a.w || (b.pf - b.pa) - (a.pf - a.pa))
+}
+
+/** Every team's results against each opponent in one season, from the played games that exist (any game type). */
+export type H2H = { opp: string; w: number; l: number; t: number; scores: string[] }
+export function headToHead(games: Game[], season: number, team: string): H2H[] {
+  const out = new Map<string, H2H>()
+  for (const g of games.filter(x => x.season === season && isPlayed(x) && (x.team1_name === team || x.team2_name === team)).sort(bySchedule)) {
+    const home = g.team1_name === team
+    const [a, b, opp] = home ? [g.team1_score, g.team2_score, g.team2_name] : [g.team2_score, g.team1_score, g.team1_name]
+    const h = out.get(opp) ?? out.set(opp, { opp, w: 0, l: 0, t: 0, scores: [] }).get(opp)!
+    h[a > b ? 'w' : a < b ? 'l' : 't']++
+    h.scores.push(`${a}-${b}`)
+  }
+  return [...out.values()].sort((x, y) => x.opp.localeCompare(y.opp))
 }
 
 // One person per human: canonical_player_id groups the per-season player rows.
@@ -100,6 +143,23 @@ export function withPerson(stats: PlayerStats[], players: Player[]): Row[] {
 }
 
 export const statsForGame = (rows: Row[], gameId: number) => rows.filter(r => r.game_id === gameId)
+
+/** Drop-ins live on the appearance (stat row). A person is only a drop-in for a season when they appeared that
+ *  season and every appearance was a drop-in; then their roster row exists just to hold those games, so rosters
+ *  leave them out. Someone who joins mid-season becomes a member from their first regular game on, and their earlier
+ *  games stay marked. Returns "personId:season" keys, plus the team they usually play for (latest entered). */
+export function dropInSeasons(rows: Row[], gameById: Map<number, Game>) {
+  const tally = new Map<string, { all: number; di: number; from?: string }>()
+  for (const r of rows) {
+    const season = gameById.get(r.game_id)?.season
+    if (season === undefined) continue
+    const k = `${r.personId}:${season}`
+    const t = tally.get(k) ?? tally.set(k, { all: 0, di: 0 }).get(k)!
+    t.all++
+    if (r.drop_in) { t.di++; t.from = r.drop_in_from || t.from }
+  }
+  return new Map([...tally].filter(([, t]) => t.di === t.all).map(([k, t]) => [k, t.from ?? null]))
+}
 
 // Same weights as the existing Player of the Game cards (dashboard.tsx), so numbers stay familiar.
 export function offenseScore(s: PlayerStats) {

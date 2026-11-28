@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"log"
 	"strconv"
 	"time"
 
@@ -92,6 +93,22 @@ func (h *Handlers) CreateGame(c *fiber.Ctx) error {
 		}
 	}
 
+	sched, err := cleanSchedule(req.GameDate, req.StartTime, req.Location)
+	if err != nil {
+		return fail(c, fiber.NewError(400, err.Error()))
+	}
+	if team1ID == team2ID {
+		return fail(c, fiber.NewError(400, "A team can't play itself"))
+	}
+	// no scores = on the schedule, not played yet. Winner always follows the scores.
+	completed := req.Team1Score != nil && req.Team2Score != nil
+	winningTeamID = nil
+	if completed && team1Score > team2Score {
+		winningTeamID = &team1ID
+	} else if completed && team2Score > team1Score {
+		winningTeamID = &team2ID
+	}
+
 	// Set default game_type if not provided
 	gameType := "regular"
 	if req.GameType != "" {
@@ -109,6 +126,10 @@ func (h *Handlers) CreateGame(c *fiber.Ctx) error {
 		Team2ID:       &team2ID,
 		Team2Score:    team2Score,
 		WinningTeamID: winningTeamID,
+		Completed:     completed,
+		GameDate:      sched[0],
+		StartTime:     sched[1],
+		Location:      sched[2],
 		BaseModel: models.BaseModel{
 			Version:   1,
 			IsDeleted: false,
@@ -118,8 +139,9 @@ func (h *Handlers) CreateGame(c *fiber.Ctx) error {
 	}
 
 	query := `
-		INSERT INTO statstracker.games (week, league, season, game_type, team1_id, team1_score, team2_id, team2_score, winning_team_id, version, is_deleted, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		INSERT INTO statstracker.games (week, league, season, game_type, team1_id, team1_score, team2_id, team2_score, winning_team_id, version, is_deleted, created_at, updated_at,
+			completed, game_date, start_time, location)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::date, $16::time, $17)
 		RETURNING id
 	`
 
@@ -128,6 +150,7 @@ func (h *Handlers) CreateGame(c *fiber.Ctx) error {
 		game.Week, game.League, game.Season, game.GameType, game.Team1ID, game.Team1Score,
 		game.Team2ID, game.Team2Score, game.WinningTeamID,
 		game.Version, game.IsDeleted, game.CreatedAt, game.UpdatedAt,
+		game.Completed, game.GameDate, game.StartTime, game.Location,
 	).Scan(&id)
 
 	if err != nil {
@@ -163,7 +186,7 @@ func (h *Handlers) GetGames(c *fiber.Ctx) error {
 	query := fmt.Sprintf(`
 		SELECT g.id, g.week, g.league, g.season, g.game_type, g.team1_id, g.team1_score, g.team2_id, g.team2_score, 
 		       g.winning_team_id, g.version, g.is_deleted, g.created_at, g.updated_at, g.deleted_at,
-		       t1.name as team1_name, t2.name as team2_name, wt.name as winning_team_name
+		       t1.name as team1_name, t2.name as team2_name, wt.name as winning_team_name, `+scheduleCols+`
 		FROM statstracker.games g
 		LEFT JOIN statstracker.teams t1 ON g.team1_id = t1.id
 		LEFT JOIN statstracker.teams t2 ON g.team2_id = t2.id
@@ -193,7 +216,7 @@ func (h *Handlers) GetGames(c *fiber.Ctx) error {
 			&game.ID, &game.Week, &game.League, &game.Season, &game.GameType, &game.Team1ID, &game.Team1Score,
 			&game.Team2ID, &game.Team2Score, &game.WinningTeamID,
 			&game.Version, &game.IsDeleted, &game.CreatedAt, &game.UpdatedAt, &game.DeletedAt,
-			&team1Name, &team2Name, &winningTeamName,
+			&team1Name, &team2Name, &winningTeamName, &game.Completed, &game.GameDate, &game.StartTime, &game.Location,
 		)
 		if err != nil {
 			return c.Status(500).JSON(models.BaseResponse{
@@ -238,7 +261,7 @@ func (h *Handlers) GetGame(c *fiber.Ctx) error {
 	query := fmt.Sprintf(`
 		SELECT g.id, g.week, g.league, g.season, g.team1_id, g.team1_score, g.team2_id, g.team2_score, 
 		       g.winning_team_id, g.version, g.is_deleted, g.created_at, g.updated_at, g.deleted_at,
-		       t1.name as team1_name, t2.name as team2_name, wt.name as winning_team_name
+		       t1.name as team1_name, t2.name as team2_name, wt.name as winning_team_name, `+scheduleCols+`
 		FROM games g
 		LEFT JOIN teams t1 ON g.team1_id = t1.id
 		LEFT JOIN teams t2 ON g.team2_id = t2.id
@@ -253,7 +276,7 @@ func (h *Handlers) GetGame(c *fiber.Ctx) error {
 		&game.ID, &game.Week, &game.League, &game.Season, &game.Team1ID, &game.Team1Score,
 		&game.Team2ID, &game.Team2Score, &game.WinningTeamID,
 		&game.Version, &game.IsDeleted, &game.CreatedAt, &game.UpdatedAt, &game.DeletedAt,
-		&team1Name, &team2Name, &winningTeamName,
+		&team1Name, &team2Name, &winningTeamName, &game.Completed, &game.GameDate, &game.StartTime, &game.Location,
 	)
 
 	if err != nil {
@@ -439,6 +462,23 @@ func (h *Handlers) UpdateGame(c *fiber.Ctx) error {
 		argIndex++
 	}
 
+	if req.Completed != nil {
+		setParts = append(setParts, fmt.Sprintf("completed = $%d", argIndex))
+		args = append(args, *req.Completed)
+		argIndex++
+	}
+	sched, err := cleanSchedule(req.GameDate, req.StartTime, req.Location)
+	if err != nil {
+		return fail(c, fiber.NewError(400, err.Error()))
+	}
+	for i, col := range []string{"game_date = $%d::date", "start_time = $%d::time", "location = $%d"} {
+		if []*string{req.GameDate, req.StartTime, req.Location}[i] != nil { // sent: set it ("" clears to NULL)
+			setParts = append(setParts, fmt.Sprintf(col, argIndex))
+			args = append(args, sched[i])
+			argIndex++
+		}
+	}
+
 	args = append(args, id)
 	
 	// Build the complete SET clause by joining all parts
@@ -454,15 +494,36 @@ func (h *Handlers) UpdateGame(c *fiber.Ctx) error {
 		UPDATE statstracker.games 
 		SET %s 
 		WHERE id = $%d AND is_deleted = false
-		RETURNING id, week, league, season, team1_id, team1_score, team2_id, team2_score, winning_team_id, version, is_deleted, created_at, updated_at, deleted_at
+		RETURNING id
 	`, setClause, argIndex)
 
+	// the winner always follows the stored scores (the old client never cleared it on a tie). SET sees the old row,
+	// so it's a second statement in the same transaction.
 	var game models.Game
-	err = h.db.QueryRow(context.Background(), updateQuery, args...).Scan(
-		&game.ID, &game.Week, &game.League, &game.Season, &game.Team1ID, &game.Team1Score,
-		&game.Team2ID, &game.Team2Score, &game.WinningTeamID,
-		&game.Version, &game.IsDeleted, &game.CreatedAt, &game.UpdatedAt, &game.DeletedAt,
-	)
+	tx, err := h.db.Begin(c.Context())
+	if err == nil {
+		defer tx.Rollback(c.Context()) //nolint:errcheck // no-op after commit
+		err = tx.QueryRow(c.Context(), updateQuery, args...).Scan(&game.ID)
+	}
+	if err == nil {
+		err = tx.QueryRow(c.Context(), `UPDATE statstracker.games SET winning_team_id = CASE
+			WHEN NOT (completed IS TRUE OR COALESCE(team1_score, 0) <> 0 OR COALESCE(team2_score, 0) <> 0) THEN NULL
+			WHEN team1_score > team2_score THEN team1_id WHEN team2_score > team1_score THEN team2_id END
+			WHERE id = $1
+			RETURNING id, week, league, season, team1_id, team1_score, team2_id, team2_score, winning_team_id, version, is_deleted, created_at, updated_at, deleted_at,
+			  completed IS TRUE, to_char(game_date, 'YYYY-MM-DD'), to_char(start_time, 'HH24:MI'), location`, game.ID).Scan(
+			&game.ID, &game.Week, &game.League, &game.Season, &game.Team1ID, &game.Team1Score,
+			&game.Team2ID, &game.Team2Score, &game.WinningTeamID,
+			&game.Version, &game.IsDeleted, &game.CreatedAt, &game.UpdatedAt, &game.DeletedAt,
+			&game.Completed, &game.GameDate, &game.StartTime, &game.Location,
+		)
+	}
+	if err == nil {
+		err = tx.Commit(c.Context())
+	}
+	if err != nil {
+		log.Printf("UpdateGame %d: %v", id, err)
+	}
 
 	if err != nil {
 		return c.Status(500).JSON(models.GameResponse{
@@ -550,4 +611,29 @@ func (h *Handlers) DeleteGame(c *fiber.Ctx) error {
 			Message: "Game deleted successfully",
 		},
 	})
+}
+
+// scheduleCols is appended to the game SELECTs (scanned into Completed, GameDate, StartTime, Location).
+const scheduleCols = `g.completed IS TRUE, to_char(g.game_date, 'YYYY-MM-DD'), to_char(g.start_time, 'HH24:MI'), g.location`
+
+// cleanSchedule validates the optional date/time/location. nil or "" -> NULL; nothing here is ever required.
+func cleanSchedule(date, tm, loc *string) ([3]*string, error) {
+	var out [3]*string
+	var err error
+	if date != nil {
+		if out[0], err = normDate(*date, time.Now()); err != nil {
+			return out, err
+		}
+	}
+	if tm != nil {
+		if out[1], err = normTime(*tm, false); err != nil {
+			return out, err
+		}
+	}
+	if loc != nil {
+		if out[2], err = normLocation(*loc); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }

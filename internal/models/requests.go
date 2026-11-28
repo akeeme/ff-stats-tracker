@@ -54,6 +54,10 @@ type GameCreateRequest struct {
 	Team2Name       string  `json:"team2_name" validate:"required"`
 	Team2Score      *int    `json:"team2_score,omitempty"`
 	WinningTeamName *string `json:"winning_team_name,omitempty"`
+	// schedule (all optional; blank = unknown). Scores omitted = not played yet.
+	GameDate  *string `json:"game_date,omitempty"`
+	StartTime *string `json:"start_time,omitempty"`
+	Location  *string `json:"location,omitempty"`
 }
 
 type GameUpdateRequest struct {
@@ -69,6 +73,10 @@ type GameUpdateRequest struct {
 	Team2Score      *int    `json:"team2_score,omitempty"`
 	WinningTeamName *string `json:"winning_team_name,omitempty"`
 	WinningTeamID   *int    `json:"winning_team_id,omitempty"`
+	Completed       *bool   `json:"completed,omitempty"`
+	GameDate        *string `json:"game_date,omitempty"` // "" clears
+	StartTime       *string `json:"start_time,omitempty"`
+	Location        *string `json:"location,omitempty"`
 }
 
 // PlayerStats requests
@@ -107,6 +115,9 @@ type PlayerStatsCreateRequest struct {
 	PassBreakups  *int `json:"pass_breakups,omitempty"`
 	DefTD         *int `json:"def_td,omitempty"`
 	Safeties      *int `json:"safeties,omitempty"`
+
+	DropIn     *bool   `json:"drop_in,omitempty"`
+	DropInFrom *string `json:"drop_in_from,omitempty"`
 }
 
 type PlayerStatsUpdateRequest struct {
@@ -134,6 +145,9 @@ type PlayerStatsUpdateRequest struct {
 	PassBreakups  *int `json:"pass_breakups,omitempty"`
 	DefTD         *int `json:"def_td,omitempty"`
 	Safeties      *int `json:"safeties,omitempty"`
+
+	DropIn     *bool   `json:"drop_in,omitempty"`
+	DropInFrom *string `json:"drop_in_from,omitempty"` // "" clears
 }
 
 // Counts lists every stat field so handlers can reject negative values.

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Player } from '@/lib/api'
-import { Avatar, SeasonChips } from '@/components/rx'
+import { Avatar, DropIn, SeasonChips } from '@/components/rx'
 import { AdminPage } from '@/components/admin-ui'
 import { useRhinos } from '@/hooks/use-rhinos'
 import { TEAM } from '@/lib/derive'
@@ -38,7 +38,8 @@ export default function PlayersAdmin() {
                   <div className="rx-row">
                     <button className="rx-rowbtn" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? undefined : p.id)}>
                       <Avatar person={d?.people.get(p.canonical_player_id ?? p.id) ?? { name: p.name }} size={36} />
-                      <span className="rx-grow"><b>{p.name}</b><small>{p.jersey_number ? `#${p.jersey_number} · ` : ''}{p.is_active ? 'Active' : 'Inactive'}</small></span>
+                      <span className="rx-grow"><b>{p.name}{d?.dropIns.has(`${p.canonical_player_id ?? p.id}:${season}`) && <DropIn from={d.dropIns.get(`${p.canonical_player_id ?? p.id}:${season}`)} />}</b>
+                        <small>{p.jersey_number ? `#${p.jersey_number} · ` : ''}{p.is_active ? 'Active' : 'Inactive'}{d?.dropIns.has(`${p.canonical_player_id ?? p.id}:${season}`) ? ' · only dropped in, not shown on the roster' : ''}</small></span>
                     </button>
                     <span className="rx-muted">{open === p.id ? '▾' : '›'}</span>
                   </div>

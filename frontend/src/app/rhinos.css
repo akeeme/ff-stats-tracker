@@ -218,3 +218,40 @@ a.rx-card{display:block;color:inherit;text-decoration:none}
   .rx-admin .rx-cols .rx-card{margin:0 16px}
 }
 @media (min-width:1100px){.rx-loggrid{grid-template-columns:repeat(3,1fr)}}
+
+/* schedule, league results, standings head-to-head, drop-ins */
+.rx-wk{flex:none;min-width:34px;height:28px;padding:0 4px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:11px;color:var(--rx-mut);background:#1a1c20}
+.rx-ours .rx-wk{background:rgba(224,50,43,.16);color:var(--rx-acc)}
+.rx-ours .rx-grow>b{color:var(--rx-txt)}
+.rx-grow .rx-loc{margin-top:2px}
+.rx-lres .rx-grow>span{display:flex;justify-content:space-between;gap:8px;color:var(--rx-mut);font-weight:600}
+.rx-lres .rx-grow>span.win{color:var(--rx-txt);font-weight:800}
+.rx-lres .rx-grow>span b{font-variant-numeric:tabular-nums}
+.rx-tap{cursor:pointer}
+.rx-tdbtn{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;font-weight:700}
+.rx-tdbtn:focus-visible{outline:2px solid var(--rx-gold);outline-offset:2px}
+.rx-table tr.rx-h2h td{background:#0b0c0e;text-align:left;padding:6px 12px 10px}
+.rx-h2h div{display:flex;gap:10px;align-items:baseline;padding:4px 0;font-size:13px}
+.rx-h2h div span{flex:1}.rx-h2h div small{color:var(--rx-mut)}
+.rx-di{display:inline-block;vertical-align:middle;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:var(--rx-gold);border:1px solid rgba(245,179,1,.45);border-radius:6px;padding:1px 5px;line-height:1.4;white-space:nowrap}
+.rx-di small{font-size:10px;text-transform:none;letter-spacing:0;color:var(--rx-gold)}
+.rx-dinote{font-size:12px;padding-top:8px;padding-bottom:0}
+.rx-dihead{position:relative;margin-top:30px;border-top:1px solid var(--rx-line)}
+.rx-dihead::before{content:attr(data-label);position:absolute;top:-24px;left:14px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--rx-mut)}
+.rx-ditoggle{margin-left:auto;font:inherit;font-size:12px;font-weight:800;border-radius:999px;padding:6px 10px;min-height:32px;cursor:pointer;background:none;color:var(--rx-mut);border:1px dashed #3a3d44}
+.rx-ditoggle[aria-pressed=true]{color:#000;background:var(--rx-gold);border:1px solid var(--rx-gold)}
+.rx-ditoggle:disabled{opacity:1;cursor:default}
+.rx-ditoggle:focus-visible{outline:2px solid var(--rx-gold);outline-offset:2px}
+.rx-logcard.di{border-color:rgba(245,179,1,.45)}
+.rx-difrom{padding:0 12px 8px}.rx-difrom label{font-size:12px;color:var(--rx-mut)}
+.rx-difrom .rx-input{padding:8px 12px;margin-top:4px}
+.rx-paste{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;resize:vertical}
+.rx-plan ul{list-style:none;margin:8px 0 0;padding:0}
+.rx-pl{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--rx-line);font-size:13px}
+.rx-pl .rx-grow small{display:block;color:var(--rx-mut);margin-top:2px}
+.rx-pl code{font-size:12px;color:var(--rx-txt);word-break:break-all}
+.rx-pli{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-weight:900;font-size:12px;background:#1a1c20;color:var(--rx-mut)}
+.rx-pl.create .rx-pli{background:rgba(34,197,94,.16);color:var(--rx-win)}
+.rx-pl.update .rx-pli{background:rgba(245,179,1,.16);color:var(--rx-gold)}
+.rx-pl.error .rx-pli{background:rgba(239,68,68,.16);color:var(--rx-loss)}
+.rx-pl.error small{color:var(--rx-loss)!important}

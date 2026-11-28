@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Avatar, Loading, SeasonChips, TopBar } from '@/components/rx'
+import { Avatar, DropIn, Loading, SeasonChips, TopBar } from '@/components/rx'
 import { LEADER_CATS, leaders } from '@/lib/derive'
 
 export default function LeadersPage() {
@@ -26,11 +26,13 @@ export default function LeadersPage() {
               {list.length === 0 && <p className="rx-pad rx-muted">No stats recorded.</p>}
               {list.map((x, i) => {
                 const p = d.people.get(x.personId)
+                // drop-in games count here, and are marked
+                const di = d.rows.filter(r => r.personId === x.personId && r.drop_in && (season === undefined || d.gameById.get(r.game_id)?.season === season)).length
                 return (
                   <Link key={x.personId} href={`/players/${x.personId}`} className="rx-row">
                     <span className="rx-muted" style={{ width: 16, fontWeight: 800 }}>{i + 1}</span>
                     <Avatar person={p} size={34} />
-                    <span className="rx-grow"><b>{p?.name}</b><small>{x.line.gp} GP · {(x.value / x.line.gp).toFixed(1)} / game</small></span>
+                    <span className="rx-grow"><b>{p?.name}{di > 0 && <DropIn short />}</b><small>{x.line.gp} GP{di ? ` (${di} drop-in)` : ''} · {(x.value / x.line.gp).toFixed(1)} / game</small></span>
                     <span className="rx-num">{x.value}</span>
                   </Link>
                 )

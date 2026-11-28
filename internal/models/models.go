@@ -53,6 +53,11 @@ type Game struct {
 	Team2ID       *int   `json:"team2_id" db:"team2_id"`
 	Team2Score    int    `json:"team2_score" db:"team2_score"`
 	WinningTeamID *int   `json:"winning_team_id" db:"winning_team_id"`
+	Completed     bool   `json:"completed" db:"completed"`
+	// optional schedule fields: "2026-11-29", "19:30", "Pier 40 Field 2"
+	GameDate  *string `json:"game_date" db:"game_date"`
+	StartTime *string `json:"start_time" db:"start_time"`
+	Location  *string `json:"location" db:"location"`
 	BaseModel
 }
 
@@ -88,6 +93,10 @@ type PlayerStats struct {
 	PassBreakups  int `json:"pass_breakups" db:"pass_breakups"`
 	DefTD         int `json:"def_td" db:"def_td"`
 	Safeties      int `json:"safeties" db:"safeties"`
+
+	// DropIn: this appearance was a fill-in for the Rhinos; DropInFrom: the team they normally play for (optional)
+	DropIn     bool    `json:"drop_in" db:"drop_in"`
+	DropInFrom *string `json:"drop_in_from" db:"drop_in_from"`
 
 	BaseModel
 }

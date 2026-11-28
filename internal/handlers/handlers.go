@@ -30,6 +30,7 @@ func (h *Handlers) SetupRoutes(app fiber.Router) {
 	app.Post("/teams/end-season", middleware.AdminRequired(), h.EndSeason)
 	app.Get("/seasons", h.GetSeasons)
 	app.Post("/seasons/start", middleware.AdminRequired(), h.StartSeason)
+	app.Put("/seasons/:season/records", middleware.AdminRequired(), h.SetSeasonRecords)
 
 	// Players routes
 	app.Post("/players", middleware.AdminRequired(), h.CreatePlayer)
@@ -40,6 +41,7 @@ func (h *Handlers) SetupRoutes(app fiber.Router) {
 
 	// Games routes
 	app.Post("/games", middleware.AdminRequired(), h.CreateGame)
+	app.Post("/games/import", middleware.AdminRequired(), h.ImportGames)
 	app.Get("/games", h.GetGames)
 	app.Get("/games/:id", h.GetGame)
 	app.Put("/games/:id", middleware.AdminRequired(), h.UpdateGame)
