@@ -124,6 +124,16 @@ CREATE TABLE IF NOT EXISTS statstracker.target_reactions (
 );
 CREATE INDEX IF NOT EXISTS idx_target_reactions_code ON statstracker.target_reactions(code);
 
+-- schedule: all optional. Local wall-clock date/time (no zone), so "time TBD" is just a NULL start_time.
+ALTER TABLE statstracker.games ADD COLUMN IF NOT EXISTS game_date DATE;
+ALTER TABLE statstracker.games ADD COLUMN IF NOT EXISTS start_time TIME;
+ALTER TABLE statstracker.games ADD COLUMN IF NOT EXISTS location VARCHAR(120);
+-- drop-in is per appearance (a stat row), not per season: someone can drop in for weeks 1-2 and join in week 3.
+ALTER TABLE statstracker.player_stats ADD COLUMN IF NOT EXISTS drop_in BOOLEAN DEFAULT FALSE NOT NULL;
+ALTER TABLE statstracker.player_stats ADD COLUMN IF NOT EXISTS drop_in_from VARCHAR(255);
+-- standings lock: FALSE = show the stored team W/L (league games may be missing); TRUE = compute from entered games.
+ALTER TABLE statstracker.seasons ADD COLUMN IF NOT EXISTS records_from_games BOOLEAN DEFAULT FALSE NOT NULL;
+
 -- one-time move of the old game-only rows: each row is deleted as it is copied, so a restart moves
 -- nothing twice and an un-react is never undone. Rows with an unknown emoji stay where they are.
 WITH moved AS (

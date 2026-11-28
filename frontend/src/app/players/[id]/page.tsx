@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Avatar, Loading, PhotoUpload, SeasonChips, TopBar } from '@/components/rx'
+import { Avatar, DropIn, Loading, PhotoUpload, SeasonChips, TopBar } from '@/components/rx'
 import { Reactions, Tags } from '@/components/reactions'
 import { hashtags, profileHashtags } from '@/lib/hashtags'
 import { addLine, careerRank, emptyLine, gameLabel, pct, side, statLine, totalTD, type Row, type StatKey } from '@/lib/derive'
@@ -23,6 +23,10 @@ export default function PlayerPage() {
   if (!person) return <><TopBar title="Roster" back /><p className="rx-pad rx-muted">Player not found. <Link href="/roster">Roster ›</Link></p></>
 
   const seasons = [...new Set(person.seasons.map(s => s.season))].sort((a, b) => b - a)
+  // seasons where every appearance was a drop-in: they weren't on the roster, so those don't count as Rhinos seasons
+  const diKey = (s: number) => `${person.id}:${s}`
+  const memberSeasons = seasons.filter(s => !d.dropIns.has(diKey(s)))
+  const dropSeasons = seasons.filter(s => d.dropIns.has(diKey(s)))
   const mine = d.rows.filter(r => r.personId === person.id)
   const inView = (r: Row) => view === 'career' || d.gameById.get(r.game_id)?.season === view
   const line = mine.filter(inView).reduce(addLine, emptyLine())
@@ -38,9 +42,11 @@ export default function PlayerPage() {
 
   const myGames = new Map(mine.map(r => [r.game_id, r]))
   const tags = profileHashtags(mine.filter(inView))
-  const log = d.games.filter(g => seasons.includes(g.season) && (view === 'career' || g.season === view))
+  // in a drop-in-only season, list just the games they played (not every Rhinos game as "did not play")
+  const log = d.games.filter(g => seasons.includes(g.season) && (view === 'career' || g.season === view) && (memberSeasons.includes(g.season) || myGames.has(g.id)))
+  const viewDrops = mine.filter(inView).filter(r => r.drop_in).length
   const res = log.filter(g => myGames.has(g.id)).reduce((a, g) => (a[side(g).res]++, a), { W: 0, L: 0, T: 0 })
-  const champs = d.games.filter(g => g.game_type === 'championship' && side(g).res === 'W' && seasons.includes(g.season)).map(g => g.season)
+  const champs = d.games.filter(g => g.game_type === 'championship' && side(g).res === 'W' && memberSeasons.includes(g.season)).map(g => g.season)
   const first = Math.min(...d.seasons)
   // info text must match the condition that awards the pill
   const badges = [
@@ -51,7 +57,7 @@ export default function PlayerPage() {
     career.interceptions >= 5 && { label: `🦅 Ball hawk · ${career.interceptions} INT`, info: '5 or more career interceptions on defense.' },
     career.gp >= 20 && { label: `🧱 Iron Rhino · ${career.gp} games`, info: '20 or more games played with recorded stats.' },
     sig?.r === 1 && { label: `👑 All-time #1 · ${sig.label}`, info: `Most career ${sig.label} of any Rhino, ties included.` },
-    Math.min(...seasons) === first && { label: '🦏 OG Rhino', info: `Played for the Rhinos in Season ${first}, the first season on record.` },
+    memberSeasons.length > 0 && Math.min(...memberSeasons) === first && { label: '🦏 OG Rhino', info: `Played for the Rhinos in Season ${first}, the first season on record.` },
   ].filter(Boolean) as { label: string; info: string }[]
 
   return (
@@ -64,7 +70,9 @@ export default function PlayerPage() {
           <div>
             <h1>{person.name}</h1>
             {person.nickname && <div className="rx-nick">&ldquo;{person.nickname}&rdquo;</div>}
-            <div className="rx-sub">{jersey && <b>#{jersey} · </b>}{pos && `${pos} · `}Rhinos since S{Math.min(...seasons)}</div>
+            <div className="rx-sub">{jersey && <b>#{jersey} · </b>}{pos && `${pos} · `}{memberSeasons.length ? `Rhinos since S${Math.min(...memberSeasons)}` : 'Drop-in for the Rhinos'}</div>
+            {dropSeasons.length > 0 && <div className="rx-sub" style={{ marginTop: 6 }}>
+              {dropSeasons.map(s => <span key={s} style={{ marginRight: 6 }}><DropIn from={d.dropIns.get(diKey(s))} /> <small>S{s}</small></span>)}</div>}
           </div>
         </div>
         <PhotoUpload personId={person.id} hasPhoto={!!person.avatar_url} />
@@ -86,6 +94,10 @@ export default function PlayerPage() {
       </dialog>
 
       <SeasonChips seasons={seasons} value={view} onChange={setView} career />
+      {viewDrops > 0 && <p className="rx-pad rx-muted rx-dinote">
+        <DropIn from={view !== 'career' ? d.dropIns.get(diKey(view)) : undefined} /> {view !== 'career' && dropSeasons.includes(view)
+          ? `Season ${view}: dropped in for ${viewDrops} game${viewDrops > 1 ? 's' : ''}, not on the roster.`
+          : `${viewDrops} of these games ${viewDrops > 1 ? 'were drop-ins' : 'was a drop-in'}.`} Stats count for the Rhinos.</p>}
       {line.gp === 0 ? <p className="rx-pad rx-muted">No stats recorded for this season (no film).</p> : (
         <div className="rx-tiles" style={{ marginTop: 8 }}>
           <div className="rx-tile"><b>{line.gp}</b><span>Games</span><em>{res.W}-{res.L}{res.T ? `-${res.T}` : ''} in games played</em></div>
@@ -116,7 +128,7 @@ export default function PlayerPage() {
           <tbody>
             {seasons.map(s => {
               const l = mine.filter(r => d.gameById.get(r.game_id)?.season === s).reduce(addLine, emptyLine())
-              return <tr key={s}><td>S{s}</td><td>{l.gp}</td><td>{l.passing_tds}</td><td>{pct(l.passes_completed, l.passes_attempted)}</td><td>{l.receptions}</td><td>{l.receiving_tds}</td><td>{l.rushing_tds}</td><td>{l.interceptions}</td><td>{l.pass_breakups}</td><td>{l.flag_pulls}</td></tr>
+              return <tr key={s}><td>S{s}{dropSeasons.includes(s) && <DropIn short from={d.dropIns.get(diKey(s))} />}</td><td>{l.gp}</td><td>{l.passing_tds}</td><td>{pct(l.passes_completed, l.passes_attempted)}</td><td>{l.receptions}</td><td>{l.receiving_tds}</td><td>{l.rushing_tds}</td><td>{l.interceptions}</td><td>{l.pass_breakups}</td><td>{l.flag_pulls}</td></tr>
             })}
             <tr className="rx-tot"><td>Career</td><td>{career.gp}</td><td>{career.passing_tds}</td><td>{pct(career.passes_completed, career.passes_attempted)}</td><td>{career.receptions}</td><td>{career.receiving_tds}</td><td>{career.rushing_tds}</td><td>{career.interceptions}</td><td>{career.pass_breakups}</td><td>{career.flag_pulls}</td></tr>
           </tbody>
@@ -132,7 +144,7 @@ export default function PlayerPage() {
             <div key={g.id} className="rx-logrow">
               <Link href={`/games/${g.id}`} className="rx-row">
                 <span className={`rx-wl ${s.res}`}>{s.res}</span>
-                <span className="rx-grow"><b>vs {s.opp}</b><small>S{g.season} · {gameLabel(g)} · {s.us}-{s.them}</small></span>
+                <span className="rx-grow"><b>vs {s.opp}{r?.drop_in && <DropIn from={r.drop_in_from} />}</b><small>S{g.season} · {gameLabel(g)} · {s.us}-{s.them}</small></span>
                 {r ? <span className="rx-num" style={{ fontSize: 13, maxWidth: '52%' }}>{a}<small>{b}</small></span>
                   : <span className="rx-nofilm">{d.gamesWithStats.has(g.id) ? 'Did not play' : 'No film'}</span>}
               </Link>

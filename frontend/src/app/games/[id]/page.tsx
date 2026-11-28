@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Loading, PerfCarousel, ResultBadge, Social, TopBar } from '@/components/rx'
+import { DropIn, Loading, PerfCarousel, ResultBadge, Social, TopBar } from '@/components/rx'
 import { Reactions } from '@/components/reactions'
 import { gameLabel, pct, side, statsForGame, topPerformances, type Row, type StatKey } from '@/lib/derive'
 
@@ -52,6 +52,11 @@ export default function GamePage() {
       ) : <>
         <div className="rx-sec">Top performances</div>
         <PerfCarousel rows={top} d={d} />
+        {rows.some(r => r.drop_in) && <p className="rx-pad rx-muted" style={{ fontSize: 12, paddingBottom: 0 }}>
+          <DropIn short /> = drop-in: filled in for the Rhinos this game{(() => {
+            const di = rows.filter(r => r.drop_in)
+            return ` (${di.map(r => `${name(r)}${r.drop_in_from ? `, usually ${r.drop_in_from}` : ''}`).join('; ')})`
+          })()}. Their stats count for the Rhinos.</p>}
         {SECTIONS.map(sec => {
           const list = rows.filter(sec.show).sort((a, b) => b[sec.sort] - a[sec.sort])
           if (!list.length) return null
@@ -63,7 +68,7 @@ export default function GamePage() {
                   <thead><tr><th>Player</th>{sec.cols.map(c => <th key={c.key}>{c.label}</th>)}</tr></thead>
                   <tbody>{list.map(r => (
                     <tr key={r.id}>
-                      <td><Link href={`/players/${r.personId}`}>{name(r)}</Link></td>
+                      <td><Link href={`/players/${r.personId}`}>{name(r)}</Link>{r.drop_in && <DropIn short from={r.drop_in_from} />}</td>
                       {sec.cols.map(c => <td key={c.key}>{c.key === 'cmp'
                         ? <>{r.passes_completed}/{r.passes_attempted}<small>{pct(r.passes_completed, r.passes_attempted)}</small></>
                         : r[c.key]}</td>)}

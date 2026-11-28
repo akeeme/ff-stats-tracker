@@ -21,7 +21,7 @@ func isUnique(err error) bool {
 // GetSeasons: seasons started from /admin/seasons (with their league). Older seasons only exist
 // through their teams and games, so callers merge this with those.
 func (h *Handlers) GetSeasons(c *fiber.Ctx) error {
-	rows, err := h.db.Query(c.Context(), `SELECT season, league FROM statstracker.seasons ORDER BY season DESC`)
+	rows, err := h.db.Query(c.Context(), `SELECT season, league, records_from_games FROM statstracker.seasons ORDER BY season DESC`)
 	if err != nil {
 		return fail(c, err)
 	}
@@ -29,11 +29,13 @@ func (h *Handlers) GetSeasons(c *fiber.Ctx) error {
 	type season struct {
 		Season int    `json:"season"`
 		League string `json:"league"`
+		// RecordsFromGames: standings computed from entered games (unlocked). Seasons without a row are locked.
+		RecordsFromGames bool `json:"records_from_games"`
 	}
 	out := []season{}
 	for rows.Next() {
 		var s season
-		if err := rows.Scan(&s.Season, &s.League); err != nil {
+		if err := rows.Scan(&s.Season, &s.League, &s.RecordsFromGames); err != nil {
 			return fail(c, err)
 		}
 		out = append(out, s)

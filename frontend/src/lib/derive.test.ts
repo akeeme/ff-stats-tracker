@@ -2,7 +2,7 @@
 // Run: node --test src/lib/derive.test.ts   (Node >= 23 strips types natively)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildPeople, careerRank, fmtRecord, leaders, record, side, standings, statsForGame, topPerformances, withPerson } from './derive.ts'
+import { buildPeople, careerRank, dropInSeasons, fmtRecord, hasUs, headToHead, isPlayed, leaders, record, side, standings, statsForGame, topPerformances, when, withPerson } from './derive.ts'
 
 const g = (id: number, season: number, week: number, us: number, them: number, opp = 'HFB', type = 'regular', home = true) => ({
   id, season, week, game_type: type, league: 'Volo', is_deleted: false,
@@ -49,4 +49,56 @@ test('game without stat rows yields no performances (no film)', () => {
   const rows = withPerson(stats, players)
   assert.equal(statsForGame(rows, 2).length, 0)
   assert.equal(topPerformances(statsForGame(rows, 3))[0].personId, 25)
+})
+
+const lg = (id: number, week: number, a: string, sa: number, b: string, sb: number, extra = {}) =>
+  ({ id, season: 4, week, game_type: 'regular', league: 'Volo', is_deleted: false, team1_name: a, team2_name: b, team1_score: sa, team2_score: sb, ...extra }) as any
+
+test('played vs upcoming: completed flag, or scores/winner on old rows; 0-0 only when completed', () => {
+  assert.equal(isPlayed(lg(1, 1, 'Rhinos', 24, 'HFB', 13, { completed: false })), true) // legacy row, flag never set
+  assert.equal(isPlayed(lg(2, 6, 'Rhinos', 0, 'HFB', 0)), false) // scheduled
+  assert.equal(isPlayed(lg(3, 6, 'Rhinos', 0, 'HFB', 0, { completed: true })), true) // real 0-0
+})
+test('schedule line handles every missing part', () => {
+  assert.equal(when({ game_date: '2026-11-29', start_time: '19:30' }), 'Sun, Nov 29 · 7:30 PM')
+  assert.equal(when({ game_date: '2026-11-29', start_time: null }), 'Sun, Nov 29 · Time TBD')
+  assert.equal(when({ game_date: null, start_time: '09:00' }), '9 AM · Date TBD')
+  assert.equal(when({}), 'Date TBD')
+})
+test('a league game without the Rhinos never counts as a Rhinos game', () => {
+  const all = [...games, lg(9, 2, 'HFB', 30, 'WIS', 20)]
+  const ours = all.filter(hasUs)
+  assert.equal(ours.length, games.length)
+  assert.equal(fmtRecord(record(ours, { season: 4 })), '2-1')
+})
+test('standings: locked season shows stored records (Rhinos computed), unlocked computes, record_manual always wins', () => {
+  const g4 = [...games, lg(9, 2, 'HFB', 30, 'WIS', 20), lg(10, 3, 'HFB', 0, 'WIS', 0)] // last one is upcoming
+  const teams = [
+    { name: 'Rhinos', season: 4, wins: 9, losses: 9, ties: 0, is_deleted: false },
+    { name: 'HFB', season: 4, wins: 5, losses: 1, ties: 0, is_deleted: false },
+    { name: 'WIS', season: 4, wins: 2, losses: 4, ties: 0, record_manual: true, is_deleted: false },
+  ] as any
+  const fmt = (rows: any[]) => rows.map(r => `${r.name}:${r.w}-${r.l}${r.manual ? '*' : ''}`)
+  assert.deepEqual(fmt(standings(g4, teams, 4, false)), ['HFB:5-1*', 'Rhinos:1-1', 'WIS:2-4*'])
+  assert.deepEqual(fmt(standings(g4, teams, 4, true)), ['HFB:1-1', 'Rhinos:1-1', 'WIS:2-4*']) // 1-1 tie broken by point diff
+  // stored team rows are never modified by the computation
+  assert.equal(teams[1].wins, 5)
+})
+test('head-to-head from entered games, either side', () => {
+  const g4 = [...games, lg(9, 2, 'HFB', 30, 'WIS', 20)]
+  assert.deepEqual(headToHead(g4, 4, 'HFB'), [
+    { opp: 'Rhinos', w: 0, l: 2, t: 0, scores: ['13-24', '48-84'] }, { opp: 'WIS', w: 1, l: 0, t: 0, scores: ['30-20'] }])
+})
+test('drop-in: per appearance; drop-in-only seasons, joining mid-season, and later seasons', () => {
+  const gs = [lg(1, 1, 'Rhinos', 1, 'A', 0), lg(2, 2, 'Rhinos', 1, 'A', 0), { ...lg(3, 1, 'Rhinos', 1, 'A', 0), season: 5 }]
+  const gameById = new Map(gs.map(x => [x.id, x]))
+  const ps = [{ id: 50, name: 'Sam', season: 4, canonical_player_id: 50, is_deleted: false }, { id: 60, name: 'Sam', season: 5, canonical_player_id: 50, is_deleted: false },
+    { id: 70, name: 'Kim', season: 4, canonical_player_id: 70, is_deleted: false }] as any
+  const rows = withPerson([st(1, 50, 1, { drop_in: true, drop_in_from: 'DTF' }), st(2, 50, 2, { drop_in: true }), st(3, 60, 3, {}),
+    st(4, 70, 1, { drop_in: true }), st(5, 70, 2, {})], ps)
+  const di = dropInSeasons(rows, gameById)
+  assert.deepEqual([...di], [['50:4', 'DTF']]) // Sam: only dropped in during S4, joined for S5; Kim joined mid-S4
+  assert.equal(buildPeople(ps).get(50)!.seasons.length, 2) // one person across the drop-in and rostered seasons
+  assert.equal(leaders(rows, 'passing_tds').length, 0)
+  assert.equal(rows.filter(r => r.drop_in).length, 3) // the earlier games stay marked
 })

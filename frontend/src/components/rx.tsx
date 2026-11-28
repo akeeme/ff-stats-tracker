@@ -124,6 +124,12 @@ export function SeasonChips({ seasons, value, onChange, career }: { seasons: num
   )
 }
 
+/** Marks a drop-in appearance (filled in for the Rhinos). `from` = the team they normally play for, if entered. */
+export function DropIn({ from, short }: { from?: string | null; short?: boolean }) {
+  const label = from ? `Drop-in from ${from}` : 'Drop-in'
+  return <span className="rx-di" title={label} aria-label={label}>{short ? 'DI' : 'Drop-in'}{!short && from ? <small> · {from}</small> : null}</span>
+}
+
 export function ResultBadge({ g }: { g: Game }) {
   const s = side(g)
   return <span className={`rx-badge ${s.res}`}>{s.res === 'W' ? 'Win' : s.res === 'L' ? 'Loss' : 'Tie'}</span>
@@ -162,7 +168,7 @@ export function PerfCarousel({ rows, d, label }: { rows: Row[]; d: Rhinos; label
           <div role="listitem" key={r.id} className="rx-perf">
             <Link href={`/players/${r.personId}`} className="rx-cover">
               <div className="rx-rank">{label ? label(i) : `#${i + 1} performance`} · {Math.round(impact(r))} pts</div>
-              <div className="rx-who"><Avatar person={p} size={40} /><b>{name}</b></div>
+              <div className="rx-who"><Avatar person={p} size={40} /><b>{name}</b>{r.drop_in && <DropIn short from={r.drop_in_from} />}</div>
               <div className="rx-line">{a}<small>{b || ' '}</small></div>
               <Tags tags={hashtags(r)} />
             </Link>

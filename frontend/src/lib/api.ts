@@ -92,6 +92,10 @@ export interface Game {
   team2_score: number;
   winning_team_id?: number;
   winning_team_name?: string;
+  completed?: boolean;
+  game_date?: string | null; // "2026-11-29", local
+  start_time?: string | null; // "19:30", local
+  location?: string | null;
   version: number;
   is_deleted: boolean;
   created_at: string;
@@ -126,12 +130,34 @@ export interface PlayerStats {
   def_td: number;
   sacks: number;
   safeties: number;
+  drop_in?: boolean; // filled in for the Rhinos in this game
+  drop_in_from?: string | null; // the team they normally play for
   version: number;
   is_deleted: boolean;
   created_at: string;
   updated_at: string;
   deleted_at?: string;
 }
+
+export type StatBody = { [stat: string]: number | boolean | string | undefined; drop_in?: boolean; drop_in_from?: string };
+
+export interface SeasonRow { season: number; league: string; records_from_games?: boolean }
+
+export interface ImportLine {
+  line: number;
+  raw: string;
+  status: 'create' | 'update' | 'skip' | 'error';
+  message?: string;
+  week?: number;
+  team1?: string;
+  team2?: string;
+  score1: number | null;
+  score2: number | null;
+  game_date: string | null;
+  start_time: string | null;
+  location: string | null;
+}
+export interface ImportResult { lines: ImportLine[]; create: number; update: number; skip: number; errors: number; saved: boolean; message?: string }
 
 // API Functions
 export const api = {
@@ -162,10 +188,10 @@ export const api = {
     return json(await fetch(`${API_BASE_URL}/people/${id}/avatar`, { method: 'DELETE' }), 'remove photo');
   },
   // Stat entry: absolute values. Create by ids (409 if the row already exists), edit with optimistic version.
-  async createStatsById(body: { player_id: number; game_id: number } & Partial<Record<string, number>>) {
+  async createStatsById(body: { player_id: number; game_id: number } & StatBody) {
     return json<{ data: PlayerStats }>(await fetch(`${API_BASE_URL}/stats`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(body) }), 'save stats');
   },
-  async saveStats(id: number, version: number, body: Partial<Record<string, number>>) {
+  async saveStats(id: number, version: number, body: StatBody) {
     return json<{ data: PlayerStats }>(await fetch(`${API_BASE_URL}/stats/${id}?version=${version}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(body) }), 'save stats');
   },
   async getGameSocial(gameId: number): Promise<GameSocial> {
@@ -308,14 +334,24 @@ export const api = {
     team2_score?: number;
     winning_team_name?: string;
     game_type?: Game['game_type'];
+    game_date?: string;
+    start_time?: string;
+    location?: string;
   }) {
     const response = await fetch(`${API_BASE_URL}/games`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(game),
     });
-    if (!response.ok) throw new Error('Failed to create game');
-    return response.json();
+    return json(response, 'add game'); // passes the server's message through (bad date, same team twice…)
+  },
+
+  // Bulk paste. commit=false is the preview; commit=true saves all lines or none.
+  async importGames(season: number, text: string, commit: boolean): Promise<ImportResult> {
+    const res = await fetch(`${API_BASE_URL}/games/import`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ season, text, commit }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok && !body.lines) throw new Error(body.message || 'Failed to read the games');
+    return body;
   },
 
   async updateGame(id: number, game: Partial<Game>, version: number) {
@@ -324,8 +360,7 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify(game),
     });
-    if (!response.ok) throw new Error('Failed to update game');
-    return response.json();
+    return json(response, 'update game');
   },
 
   async deleteGame(id: number, version: number) {
@@ -419,8 +454,11 @@ export const api = {
     return response.json();
   },
 
-  async getSeasons(): Promise<{ season: number; league: string }[]> {
+  async getSeasons(): Promise<SeasonRow[]> {
     return json(await fetch(`${API_BASE_URL}/seasons`, { cache: 'no-store' }), 'fetch seasons');
+  },
+  async setSeasonRecords(season: number, recordsFromGames: boolean) {
+    return json(await fetch(`${API_BASE_URL}/seasons/${season}/records`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ records_from_games: recordsFromGames }) }), 'save standings setting');
   },
   async startSeason(body: { season: number; league: string; carry_team_ids: number[]; new_teams: string[] }): Promise<{ teams: string[] }> {
     return json(await fetch(`${API_BASE_URL}/seasons/start`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(body) }), 'start season');

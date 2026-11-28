@@ -244,13 +244,19 @@ func (h *Handlers) CreatePlayerStats(c *fiber.Ctx) error {
 	if req.Safeties != nil {
 		stats.Safeties = *req.Safeties
 	}
+	if req.DropIn != nil {
+		stats.DropIn = *req.DropIn
+	}
+	if req.DropInFrom != nil {
+		stats.DropInFrom = cleanDropFrom(*req.DropInFrom)
+	}
 
 	query := `
 		INSERT INTO statstracker.player_stats (
 			player_id, game_id, passing_tds, passes_completed, passes_attempted, interceptions_thrown,
 			receptions, targets, receiving_tds, drops, first_downs, rushing_tds, rush_attempts,
-			flag_pulls, sacks, interceptions, pass_breakups, def_td, safeties, version, is_deleted, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+			flag_pulls, sacks, interceptions, pass_breakups, def_td, safeties, version, is_deleted, created_at, updated_at, drop_in, drop_in_from
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
 		RETURNING id
 	`
 
@@ -259,7 +265,7 @@ func (h *Handlers) CreatePlayerStats(c *fiber.Ctx) error {
 		stats.PlayerID, stats.GameID, stats.PassingTDs, stats.PassesCompleted, stats.PassesAttempted, stats.InterceptionsThrown,
 		stats.Receptions, stats.Targets, stats.ReceivingTDs, stats.Drops, stats.FirstDowns,
 		stats.RushingTDs, stats.RushAttempts, stats.FlagPulls, stats.Sacks, stats.Interceptions, stats.PassBreakups, stats.DefTD, stats.Safeties,
-		stats.Version, stats.IsDeleted, stats.CreatedAt, stats.UpdatedAt,
+		stats.Version, stats.IsDeleted, stats.CreatedAt, stats.UpdatedAt, stats.DropIn, stats.DropInFrom,
 	).Scan(&id)
 
 	if err != nil {
@@ -322,7 +328,7 @@ func (h *Handlers) GetPlayerStats(c *fiber.Ctx) error {
 		SELECT ps.id, ps.player_id, ps.game_id, ps.passing_tds, ps.passes_completed, ps.passes_attempted, ps.interceptions_thrown,
 		       ps.receptions, ps.targets, ps.receiving_tds, ps.drops, ps.first_downs, ps.rushing_tds, ps.rush_attempts,
 		       ps.flag_pulls, ps.sacks, ps.interceptions, ps.pass_breakups, ps.def_td, ps.safeties, ps.version, ps.is_deleted, ps.created_at, ps.updated_at, ps.deleted_at,
-		       p.name as player_name, g.week as game_week, g.season as game_season, g.league,
+		       ps.drop_in, ps.drop_in_from, p.name as player_name, g.week as game_week, g.season as game_season, g.league,
 		       t1.name as team1_name, t2.name as team2_name
 		FROM statstracker.player_stats ps
 		LEFT JOIN statstracker.players p ON ps.player_id = p.id
@@ -354,7 +360,7 @@ func (h *Handlers) GetPlayerStats(c *fiber.Ctx) error {
 			&stat.Receptions, &stat.Targets, &stat.ReceivingTDs, &stat.Drops, &stat.FirstDowns, &stat.RushingTDs, &stat.RushAttempts,
 			&stat.FlagPulls, &stat.Sacks, &stat.Interceptions, &stat.PassBreakups, &stat.DefTD, &stat.Safeties,
 			&stat.Version, &stat.IsDeleted, &stat.CreatedAt, &stat.UpdatedAt, &stat.DeletedAt,
-			&playerName, &stat.GameWeek, &stat.GameSeason, &league, &team1Name, &team2Name,
+			&stat.DropIn, &stat.DropInFrom, &playerName, &stat.GameWeek, &stat.GameSeason, &league, &team1Name, &team2Name,
 		)
 		if err != nil {
 			return c.Status(500).JSON(models.BaseResponse{
@@ -403,7 +409,7 @@ func (h *Handlers) GetPlayerStat(c *fiber.Ctx) error {
 		SELECT ps.id, ps.player_id, ps.game_id, ps.passing_tds, ps.passes_completed, ps.passes_attempted, ps.interceptions_thrown,
 		       ps.receptions, ps.targets, ps.receiving_tds, ps.drops, ps.first_downs, ps.rushing_tds, ps.rush_attempts,
 		       ps.flag_pulls, ps.sacks, ps.interceptions, ps.pass_breakups, ps.def_td, ps.safeties, ps.version, ps.is_deleted, ps.created_at, ps.updated_at, ps.deleted_at,
-		       p.name as player_name, g.week as game_week, g.season as game_season, g.league,
+		       ps.drop_in, ps.drop_in_from, p.name as player_name, g.week as game_week, g.season as game_season, g.league,
 		       t1.name as team1_name, t2.name as team2_name
 		FROM player_stats ps
 		LEFT JOIN players p ON ps.player_id = p.id
@@ -420,7 +426,7 @@ func (h *Handlers) GetPlayerStat(c *fiber.Ctx) error {
 		&stat.Receptions, &stat.Targets, &stat.ReceivingTDs, &stat.Drops, &stat.FirstDowns, &stat.RushingTDs, &stat.RushAttempts,
 		&stat.FlagPulls, &stat.Sacks, &stat.Interceptions, &stat.PassBreakups, &stat.DefTD, &stat.Safeties,
 		&stat.Version, &stat.IsDeleted, &stat.CreatedAt, &stat.UpdatedAt, &stat.DeletedAt,
-		&playerName, &stat.GameWeek, &stat.GameSeason, &league, &team1Name, &team2Name,
+		&stat.DropIn, &stat.DropInFrom, &playerName, &stat.GameWeek, &stat.GameSeason, &league, &team1Name, &team2Name,
 	)
 
 	if err != nil {
@@ -610,6 +616,17 @@ func (h *Handlers) UpdatePlayerStats(c *fiber.Ctx) error {
 		argIndex++
 	}
 
+	if req.DropIn != nil {
+		setParts = append(setParts, fmt.Sprintf("drop_in = $%d", argIndex))
+		args = append(args, *req.DropIn)
+		argIndex++
+	}
+	if req.DropInFrom != nil {
+		setParts = append(setParts, fmt.Sprintf("drop_in_from = $%d", argIndex))
+		args = append(args, cleanDropFrom(*req.DropInFrom))
+		argIndex++
+	}
+
 	// version in WHERE makes the optimistic lock atomic (the check above alone races)
 	args = append(args, id, version)
 	updateQuery := fmt.Sprintf(`
@@ -719,4 +736,16 @@ func (h *Handlers) DeletePlayerStats(c *fiber.Ctx) error {
 			Message: "Player stats deleted successfully",
 		},
 	})
+}
+
+// cleanDropFrom: the team a drop-in normally plays for. Free text (that team may not be entered), blank -> NULL.
+func cleanDropFrom(s string) *string {
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" {
+		return nil
+	}
+	if r := []rune(s); len(r) > 255 {
+		s = string(r[:255])
+	}
+	return &s
 }
