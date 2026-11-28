@@ -30,9 +30,8 @@ export default function RosterPage() {
               data-label={i === people.length ? 'Drop-ins (not on the roster)' : undefined}>
               <Avatar person={p} size={44} />
               <span className="rx-grow">
-                <b>{p.name}{p.nickname && <span className="rx-muted" style={{ fontWeight: 600 }}> · {p.nickname}</span>}
-                  {i >= people.length && <DropIn from={view === 'career' ? undefined : d.dropIns.get(`${p.id}:${view}`)} />}</b>
-                <small>{line.gp ? statLine(line).filter(Boolean).join(' · ') : 'No stats recorded'}</small>
+                <b>{p.name}{p.nickname && <span className="rx-muted" style={{ fontWeight: 600 }}> · {p.nickname}</span>}</b>
+                <small>{i >= people.length && <><DropIn from={view === 'career' ? undefined : d.dropIns.get(`${p.id}:${view}`)} />{' '}</>}{line.gp ? statLine(line).filter(Boolean).join(' · ') : 'No stats recorded'}</small>
               </span>
               <span className="rx-num" style={{ fontSize: 14 }}>{jersey ? `#${jersey}` : ''}<small>{view === 'career' ? `${p.seasons.length} szn` : `${line.gp} GP`}</small></span>
             </Link>

@@ -109,3 +109,17 @@ func TestPlanImport(t *testing.T) {
 		t.Errorf("messages: %q / %q", plan[0].Message, plan[4].Message)
 	}
 }
+
+func TestPlanImportSameScheduleTwice(t *testing.T) {
+	d, tm := "2026-12-06", "19:00"
+	ex := []existingGame{{ID: 1, Week: 2, T1: 1, T2: 2, Date: &d, Time: &tm}}
+	if p := planImport("2, Rhinos, , DTF, , 12/6, 7pm", s5, ex, now); p[0].Status != "skip" {
+		t.Errorf("identical schedule line: %s %s", p[0].Status, p[0].Message)
+	}
+	if p := planImport("2, Rhinos, , DTF, , 12/6, 8pm", s5, ex, now); p[0].Status != "update" {
+		t.Errorf("new time: %s", p[0].Status)
+	}
+	if p := planImport("2, Rhinos, , DTF, , 12/6", s5, ex, now); p[0].Status != "skip" { // blank time never clears
+		t.Errorf("blank time: %s", p[0].Status)
+	}
+}

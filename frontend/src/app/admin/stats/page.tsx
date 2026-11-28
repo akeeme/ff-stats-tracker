@@ -85,7 +85,7 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
     }
     return out.sort((a, b) => a.name.localeCompare(b.name))
   }, [d.people, base, game.season])
-  const cards = [...roster, ...pending]
+  const cards = [...pending, ...roster] // a drop-in added at the top shows up first
 
   const val = (pid: number, k: StatKey) => edits[pid]?.[k] ?? base.get(pid)?.[k] ?? 0
   // a new line defaults to drop-in when this person has only dropped in this season (or was just added as one)
@@ -166,6 +166,19 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
         </div>
       </div>
 
+      <datalist id="rx-teams">{d.teams.filter(t => t.season === game.season && !t.is_deleted && t.name !== TEAM).map(t => <option key={t.id} value={t.name} />)}</datalist>
+      <div className="rx-pad" style={{ paddingBottom: 0 }}>
+        {adding ? <AddDropIn d={d} season={game.season} taken={cards.map(c => c.name.trim().toLowerCase())}
+          onAdd={(name, from) => {
+            const tmp = -(pending.length + 1)
+            const known = [...d.people.values()].find(x => x.name.toLowerCase() === name.toLowerCase())
+            setPending(prev => [...prev, { playerId: tmp, personId: known?.id, name: known?.name ?? name, pending: true }])
+            if (from) setEdits(prev => ({ ...prev, [tmp]: { drop_in_from: from } }))
+            setAdding(false)
+          }} onCancel={() => setAdding(false)} />
+          : <button type="button" className="rx-btn ghost" onClick={() => setAdding(true)}>+ Drop-in player</button>}
+      </div>
+
       <div className="rx-loggrid">
         {cards.map(p => {
           const person = p.personId !== undefined ? d.people.get(p.personId) : undefined
@@ -198,19 +211,6 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
             </section>
           )
         })}
-      </div>
-
-      <datalist id="rx-teams">{d.teams.filter(t => t.season === game.season && !t.is_deleted && t.name !== TEAM).map(t => <option key={t.id} value={t.name} />)}</datalist>
-      <div className="rx-pad">
-        {adding ? <AddDropIn d={d} season={game.season} taken={cards.map(c => c.name.trim().toLowerCase())}
-          onAdd={(name, from) => {
-            const tmp = -(pending.length + 1)
-            const known = [...d.people.values()].find(x => x.name.toLowerCase() === name.toLowerCase())
-            setPending(prev => [...prev, { playerId: tmp, personId: known?.id, name: known?.name ?? name, pending: true }])
-            if (from) setEdits(prev => ({ ...prev, [tmp]: { drop_in_from: from } }))
-            setAdding(false)
-          }} onCancel={() => setAdding(false)} />
-          : <button type="button" className="rx-btn ghost" onClick={() => setAdding(true)}>+ Drop-in player</button>}
       </div>
 
       <div className="rx-savebar">

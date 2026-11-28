@@ -223,7 +223,7 @@ a.rx-card{display:block;color:inherit;text-decoration:none}
 .rx-wk{flex:none;min-width:34px;height:28px;padding:0 4px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:11px;color:var(--rx-mut);background:#1a1c20}
 .rx-ours .rx-wk{background:rgba(224,50,43,.16);color:var(--rx-acc)}
 .rx-ours .rx-grow>b{color:var(--rx-txt)}
-.rx-grow .rx-loc{margin-top:2px}
+.rx-grow .rx-loc{display:block;margin-top:2px}
 .rx-lres .rx-grow>span{display:flex;justify-content:space-between;gap:8px;color:var(--rx-mut);font-weight:600}
 .rx-lres .rx-grow>span.win{color:var(--rx-txt);font-weight:800}
 .rx-lres .rx-grow>span b{font-variant-numeric:tabular-nums}
@@ -255,3 +255,4 @@ a.rx-card{display:block;color:inherit;text-decoration:none}
 .rx-pl.update .rx-pli{background:rgba(245,179,1,.16);color:var(--rx-gold)}
 .rx-pl.error .rx-pli{background:rgba(239,68,68,.16);color:var(--rx-loss)}
 .rx-pl.error small{color:var(--rx-loss)!important}
+.rx-grow small>.rx-di:first-child{margin-left:0}

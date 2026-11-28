@@ -73,21 +73,24 @@ export default function GamesAdmin() {
 function RecordsLock({ season, on, hasTeams }: { season: number; on: boolean; hasTeams: boolean }) {
   const qc = useQueryClient()
   const [err, setErr] = useState('')
+  const [shown, setShown] = useState<boolean>() // the clicked value until the saved one is refetched
   const m = useMutation({
     mutationFn: (v: boolean) => api.setSeasonRecords(season, v),
     onSuccess: () => { setErr(''); return qc.invalidateQueries({ queryKey: ['seasons'] }) },
     onError: (e: Error) => setErr(e.message),
+    onSettled: () => setShown(undefined),
   })
+  const value = shown ?? on
   if (!hasTeams) return null
   return (
     <>
       <div className="rx-sec">Standings</div>
       <div className="rx-card rx-pad">
         <label className="rx-check" style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-          <input type="checkbox" checked={on} disabled={m.isPending} onChange={e => m.mutate(e.target.checked)} />
+          <input type="checkbox" checked={value} disabled={m.isPending} onChange={e => { setShown(e.target.checked); m.mutate(e.target.checked) }} />
           <span><b>Records from games</b>
             <small className="rx-muted" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>
-              {on ? 'On: every team’s W-L comes from the games entered for this season (teams with a record set by hand keep it).'
+              {value ? 'On: every team’s W-L comes from the games entered for this season (teams with a record set by hand keep it).'
                 : `Off (locked): each team shows its stored W-L, so a half-entered league doesn’t change records. ${TEAM} are always computed. Turn on once every league game is in, or to see the live computed table.`}
             </small></span>
         </label>

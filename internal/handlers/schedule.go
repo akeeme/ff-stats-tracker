@@ -185,7 +185,11 @@ type ImportLine struct {
 type existingGame struct {
 	ID, Week, T1, T2, S1, S2 int
 	Played                   bool
+	Date, Time, Loc          *string
 }
+
+// differs: the line sets a field to something other than what's stored (blank on the line never clears)
+func differs(line, stored *string) bool { return line != nil && (stored == nil || *line != *stored) }
 
 func parseScore(s string) (*int, error) {
 	s = strings.TrimSpace(s)
@@ -309,7 +313,7 @@ func planImport(text string, teams []seasonTeam, existing []existingGame, now ti
 					l.Status, l.Message = "skip", fmt.Sprintf("already entered as %d-%d (not changed)", s1, s2)
 				case l.Score1 != nil:
 					l.Status, l.Message = "update", "records the score for the scheduled game"
-				case l.GameDate != nil || l.StartTime != nil || l.Location != nil:
+				case differs(l.GameDate, e.Date) || differs(l.StartTime, e.Time) || differs(l.Location, e.Loc):
 					l.Status, l.Message = "update", "updates the scheduled game's date/time/field"
 				default:
 					l.Status, l.Message = "skip", "already on the schedule"
@@ -368,14 +372,15 @@ func (h *Handlers) ImportGames(c *fiber.Ctx) error {
 	var existing []existingGame
 	// FOR UPDATE: a second save of the same paste waits and then sees these rows as existing
 	rows, err = tx.Query(ctx, `SELECT id, week, COALESCE(team1_id, 0), COALESCE(team2_id, 0), COALESCE(team1_score, 0), COALESCE(team2_score, 0),
-		(completed IS TRUE OR COALESCE(team1_score, 0) <> 0 OR COALESCE(team2_score, 0) <> 0 OR winning_team_id IS NOT NULL)
+		(completed IS TRUE OR COALESCE(team1_score, 0) <> 0 OR COALESCE(team2_score, 0) <> 0 OR winning_team_id IS NOT NULL),
+		to_char(game_date, 'YYYY-MM-DD'), to_char(start_time, 'HH24:MI'), location
 		FROM statstracker.games WHERE season = $1 AND NOT is_deleted FOR UPDATE`, b.Season)
 	if err != nil {
 		return fail(c, err)
 	}
 	for rows.Next() {
 		var e existingGame
-		if err := rows.Scan(&e.ID, &e.Week, &e.T1, &e.T2, &e.S1, &e.S2, &e.Played); err != nil {
+		if err := rows.Scan(&e.ID, &e.Week, &e.T1, &e.T2, &e.S1, &e.S2, &e.Played, &e.Date, &e.Time, &e.Loc); err != nil {
 			rows.Close()
 			return fail(c, err)
 		}
@@ -405,8 +410,9 @@ func (h *Handlers) ImportGames(c *fiber.Ctx) error {
 			}
 			_, err = tx.Exec(ctx, `INSERT INTO statstracker.games (week, league, season, game_type, team1_id, team1_score, team2_id, team2_score,
 				winning_team_id, completed, game_date, start_time, location, version, is_deleted, created_at, updated_at)
-				VALUES ($1, $2, $3, 'regular', $4, $5, $6, $7, CASE WHEN $8 AND $5 > $7 THEN $4::int WHEN $8 AND $7 > $5 THEN $6::int END,
-				$8, $9::date, $10::time, $11, 1, false, NOW(), NOW())`,
+				VALUES ($1, $2, $3, 'regular', $4::int, $5::int, $6::int, $7::int,
+				CASE WHEN $8::bool AND $5::int > $7::int THEN $4::int WHEN $8::bool AND $7::int > $5::int THEN $6::int END,
+				$8::bool, $9::date, $10::time, $11, 1, false, NOW(), NOW())`,
 				l.Week, l.t1.League, b.Season, l.t1.ID, s1, l.t2.ID, s2, l.Score1 != nil, l.GameDate, l.StartTime, l.Location)
 		case "update":
 			e := l.existing
@@ -418,9 +424,9 @@ func (h *Handlers) ImportGames(c *fiber.Ctx) error {
 				}
 			}
 			_, err = tx.Exec(ctx, `UPDATE statstracker.games SET
-				team1_score = COALESCE($2, team1_score), team2_score = COALESCE($3, team2_score),
-				completed = completed OR $2::int IS NOT NULL,
-				winning_team_id = CASE WHEN $2::int IS NULL THEN winning_team_id WHEN $2 > $3 THEN team1_id WHEN $3 > $2 THEN team2_id END,
+				team1_score = COALESCE($2::int, team1_score), team2_score = COALESCE($3::int, team2_score),
+				completed = completed IS TRUE OR $2::int IS NOT NULL,
+				winning_team_id = CASE WHEN $2::int IS NULL THEN winning_team_id WHEN $2::int > $3::int THEN team1_id WHEN $3::int > $2::int THEN team2_id END,
 				game_date = COALESCE($4::date, game_date), start_time = COALESCE($5::time, start_time), location = COALESCE($6, location),
 				version = version + 1, updated_at = NOW()
 				WHERE id = $1 AND NOT is_deleted`, e.ID, s1, s2, l.GameDate, l.StartTime, l.Location)
