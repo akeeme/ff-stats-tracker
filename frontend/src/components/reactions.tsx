@@ -74,11 +74,13 @@ export function Reactions({ target, label }: { target: string; label: string }) 
   const pick = (r: ReactionType, n?: number) => {
     const on = c.mine.includes(r.code)
     return (
-      <button key={r.code} type="button" className="rx-pick" aria-pressed={on} onClick={() => toggle.mutate(r.code)}
-        aria-label={`${r.label}${n ? `, ${n}` : ''}${on ? ', yours, tap to remove' : ''}`}>
-        <span><Glyph r={r} size={28} />{n !== undefined && <b>{n}</b>}</span>
+      <div key={r.code} className="rx-pickc">
+        <button type="button" className="rx-pick" aria-pressed={on} onClick={() => toggle.mutate(r.code)}
+          aria-label={`${r.label}${n ? `, ${n}` : ''}${on ? ', yours, tap to remove' : ''}`}>
+          <Glyph r={r} size={28} />{n !== undefined && <b>{n}</b>}
+        </button>
         <small className="rx-pick-n" aria-hidden="true">{r.label}</small>
-      </button>
+      </div>
     )
   }
 

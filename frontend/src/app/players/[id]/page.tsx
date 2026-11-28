@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
 import { Avatar, Loading, PhotoUpload, SeasonChips, TopBar } from '@/components/rx'
 import { Reactions, Tags } from '@/components/reactions'
@@ -16,6 +16,8 @@ export default function PlayerPage() {
   const { id } = useParams<{ id: string }>()
   const { data: d, error } = useRhinos()
   const [view, setView] = useState<number | 'career'>('career')
+  const [openBadge, setOpenBadge] = useState<{ label: string; info: string } | null>(null)
+  const badgeDlg = useRef<HTMLDialogElement>(null)
   if (!d) return <><TopBar title="Roster" back /><Loading error={error} /></>
   const person = d.people.get(Number(id))
   if (!person) return <><TopBar title="Roster" back /><p className="rx-pad rx-muted">Player not found. <Link href="/roster">Roster ›</Link></p></>
@@ -39,15 +41,18 @@ export default function PlayerPage() {
   const log = d.games.filter(g => seasons.includes(g.season) && (view === 'career' || g.season === view))
   const res = log.filter(g => myGames.has(g.id)).reduce((a, g) => (a[side(g).res]++, a), { W: 0, L: 0, T: 0 })
   const champs = d.games.filter(g => g.game_type === 'championship' && side(g).res === 'W' && seasons.includes(g.season)).map(g => g.season)
+  const first = Math.min(...d.seasons)
+  // info text must match the condition that awards the pill
   const badges = [
-    ...champs.map(s => `🏆 Champion · S${s}`),
-    best && best.passing_tds >= 10 && '🔟 Double-digit TD game',
-    career.def_td > 0 && career.passing_tds + career.receiving_tds > 0 && '🔁 Two-way scorer',
-    career.interceptions >= 5 && `🦅 Ball hawk · ${career.interceptions} INT`,
-    career.gp >= 20 && `🧱 Iron Rhino · ${career.gp} games`,
-    sig?.r === 1 && `👑 All-time #1 · ${sig.label}`,
-    Math.min(...seasons) === Math.min(...d.seasons) && '🦏 Original Rhino',
-  ].filter(Boolean) as string[]
+    ...champs.map(s => ({ label: `🏆 Champion · S${s}`, info: `On the Rhinos roster in Season ${s}, when they won the championship game.` })),
+    best && best.passing_tds >= 10 && { label: '🔟 Double-digit TD game', info: 'Threw 10 or more touchdown passes in a single game.' },
+    career.def_td > 0 && career.passing_tds + career.receiving_tds > 0 &&
+      { label: '🔁 Two-way scorer', info: 'Has scored a defensive touchdown and a passing or receiving touchdown.' },
+    career.interceptions >= 5 && { label: `🦅 Ball hawk · ${career.interceptions} INT`, info: '5 or more career interceptions on defense.' },
+    career.gp >= 20 && { label: `🧱 Iron Rhino · ${career.gp} games`, info: '20 or more games played with recorded stats.' },
+    sig?.r === 1 && { label: `👑 All-time #1 · ${sig.label}`, info: `Most career ${sig.label} of any Rhino, ties included.` },
+    Math.min(...seasons) === first && { label: '🦏 OG Rhino', info: `Played for the Rhinos in Season ${first}, the first season on record.` },
+  ].filter(Boolean) as { label: string; info: string }[]
 
   return (
     <>
@@ -68,7 +73,17 @@ export default function PlayerPage() {
         <div className="rx-bar"><Reactions target={`person:${person.id}`} label={person.name} /></div>
         {sig && <div className="rx-sig"><b>{sig.v}</b><div>Signature stat<strong>{sig.label}, career</strong></div><span className="rx-rk">#{sig.r} all-time</span></div>}
       </section>
-      {badges.length > 0 && <div className="rx-pills">{badges.map(b => <span key={b} className="rx-pill">{b}</span>)}</div>}
+      {badges.length > 0 && <div className="rx-pills">{badges.map(b =>
+        <button key={b.label} type="button" className="rx-pill" aria-haspopup="dialog"
+          onClick={() => { setOpenBadge(b); badgeDlg.current?.showModal() }}>{b.label}</button>)}</div>}
+      <dialog ref={badgeDlg} className="rx-sheet" aria-label={openBadge?.label} onClose={() => setOpenBadge(null)}
+        onClick={e => { if (e.target === e.currentTarget) badgeDlg.current?.close() }}>
+        <div className="rx-sheet-in">
+          <div className="rx-sheet-h"><b>{openBadge?.label}</b>
+            <button type="button" className="rx-x" onClick={() => badgeDlg.current?.close()} aria-label="Close">✕</button></div>
+          <p className="rx-badge-info">{openBadge?.info}</p>
+        </div>
+      </dialog>
 
       <SeasonChips seasons={seasons} value={view} onChange={setView} career />
       {line.gp === 0 ? <p className="rx-pad rx-muted">No stats recorded for this season (no film).</p> : (
