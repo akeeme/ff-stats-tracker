@@ -2,7 +2,7 @@
 // Run: node --test src/lib/derive.test.ts   (Node >= 23 strips types natively)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildPeople, careerRank, dropInSeasons, fmtRecord, hasUs, headToHead, isPlayed, leaders, record, side, standings, statsForGame, topPerformances, when, withPerson } from './derive.ts'
+import { buildPeople, careerRank, dropInSeasons, fmtRecord, hasStats, hasUs, lineFor, headToHead, isPlayed, leaders, record, side, standings, statsForGame, topPerformances, when, withPerson } from './derive.ts'
 
 const g = (id: number, season: number, week: number, us: number, them: number, opp = 'HFB', type = 'regular', home = true) => ({
   id, season, week, game_type: type, league: 'Volo', is_deleted: false,
@@ -101,4 +101,15 @@ test('drop-in: per appearance; drop-in-only seasons, joining mid-season, and lat
   assert.equal(buildPeople(ps).get(50)!.seasons.length, 2) // one person across the drop-in and rostered seasons
   assert.equal(leaders(rows, 'passing_tds').length, 0)
   assert.equal(rows.filter(r => r.drop_in).length, 3) // the earlier games stay marked
+})
+test('a zero-stat appearance counts as a game played and in per-game rates', () => {
+  const rows = withPerson([...stats, st(9, 23, 1, {}), st(10, 23, 2, { drop_in: true })], players)
+  assert.equal(hasStats(rows[3]), false)
+  assert.equal(hasStats(rows[2]), true)
+  const l = lineFor(rows, 1)
+  assert.equal(l.gp, 3)
+  assert.equal(l.receiving_tds, 3)
+  const top = leaders(rows, 'receiving_tds')[0]
+  assert.equal(top.line.gp, 3) // 3 TD over 3 GP = 1.0 / game, zero-stat games included
+  assert.equal(leaders(rows, 'flag_pulls').length, 0) // zero-stat rows never make a leaderboard on their own
 })

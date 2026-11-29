@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
 import { Avatar, DropIn, Loading, SeasonChips, TopBar } from '@/components/rx'
-import { addLine, emptyLine, statLine } from '@/lib/derive'
+import { addLine, emptyLine, hasStats, NO_STATS, statLine } from '@/lib/derive'
 
 export default function RosterPage() {
   const { data: d, error } = useRhinos()
@@ -31,7 +31,7 @@ export default function RosterPage() {
               <Avatar person={p} size={44} />
               <span className="rx-grow">
                 <b>{p.name}{p.nickname && <span className="rx-muted" style={{ fontWeight: 600 }}> · {p.nickname}</span>}</b>
-                <small>{i >= people.length && <><DropIn from={view === 'career' ? undefined : d.dropIns.get(`${p.id}:${view}`)} />{' '}</>}{line.gp ? statLine(line).filter(Boolean).join(' · ') : 'No stats recorded'}</small>
+                <small>{i >= people.length && <><DropIn from={view === 'career' ? undefined : d.dropIns.get(`${p.id}:${view}`)} />{' '}</>}{!line.gp ? 'No stats recorded' : hasStats(line) ? statLine(line).filter(Boolean).join(' · ') : NO_STATS}</small>
               </span>
               <span className="rx-num" style={{ fontSize: 14 }}>{jersey ? `#${jersey}` : ''}<small>{view === 'career' ? `${p.seasons.length} szn` : `${line.gp} GP`}</small></span>
             </Link>

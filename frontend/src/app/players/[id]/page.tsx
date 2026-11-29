@@ -7,7 +7,7 @@ import { useRhinos } from '@/hooks/use-rhinos'
 import { Avatar, DropIn, Loading, PhotoUpload, SeasonChips, TopBar } from '@/components/rx'
 import { Reactions, Tags } from '@/components/reactions'
 import { hashtags, profileHashtags } from '@/lib/hashtags'
-import { addLine, careerRank, emptyLine, gameLabel, pct, side, statLine, totalTD, type Row, type StatKey } from '@/lib/derive'
+import { addLine, careerRank, emptyLine, gameLabel, hasStats, NO_STATS, pct, side, statLine, totalTD, type Row, type StatKey } from '@/lib/derive'
 
 const SIG: [StatKey, string][] = [['passing_tds', 'Pass TD'], ['receiving_tds', 'Rec TD'], ['rushing_tds', 'Rush TD'],
   ['interceptions', 'INT'], ['pass_breakups', 'PBU'], ['flag_pulls', 'Flag pulls']]
@@ -36,7 +36,7 @@ export default function PlayerPage() {
   // signature stat: best all-time rank among the stats this person actually has
   const sig = SIG.filter(([k]) => career[k] > 0).map(([k, label]) => ({ k, label, v: career[k], r: careerRank(d.rows, person.id, k) }))
     .sort((a, b) => a.r - b.r || b.v - a.v)[0]
-  const best = [...mine].sort((a, b) => totalTD(b) - totalTD(a) || b.flag_pulls - a.flag_pulls)[0]
+  const best = mine.filter(hasStats).sort((a, b) => totalTD(b) - totalTD(a) || b.flag_pulls - a.flag_pulls)[0]
   const bestGame = best && d.gameById.get(best.game_id)
   const pos = [career.passes_attempted > 40 && 'QB', career.targets > 20 && 'WR', career.interceptions + career.pass_breakups > 5 && 'DB'].filter(Boolean).join(' · ')
 
@@ -55,7 +55,7 @@ export default function PlayerPage() {
     career.def_td > 0 && career.passing_tds + career.receiving_tds > 0 &&
       { label: '🔁 Two-way scorer', info: 'Has scored a defensive touchdown and a passing or receiving touchdown.' },
     career.interceptions >= 5 && { label: `🦅 Ball hawk · ${career.interceptions} INT`, info: '5 or more career interceptions on defense.' },
-    career.gp >= 20 && { label: `🧱 Iron Rhino · ${career.gp} games`, info: '20 or more games played with recorded stats.' },
+    career.gp >= 20 && { label: `🧱 Iron Rhino · ${career.gp} games`, info: '20 or more games played.' },
     sig?.r === 1 && { label: `👑 All-time #1 · ${sig.label}`, info: `Most career ${sig.label} of any Rhino, ties included.` },
     memberSeasons.length > 0 && Math.min(...memberSeasons) === first && { label: '🦏 OG Rhino', info: `Played for the Rhinos in Season ${first}, the first season on record.` },
   ].filter(Boolean) as { label: string; info: string }[]
@@ -145,7 +145,8 @@ export default function PlayerPage() {
               <Link href={`/games/${g.id}`} className="rx-row">
                 <span className={`rx-wl ${s.res}`}>{s.res}</span>
                 <span className="rx-grow"><b>vs {s.opp}{r?.drop_in && <DropIn from={r.drop_in_from} />}</b><small>S{g.season} · {gameLabel(g)} · {s.us}-{s.them}</small></span>
-                {r ? <span className="rx-num" style={{ fontSize: 13, maxWidth: '52%' }}>{a}<small>{b}</small></span>
+                {r && !hasStats(r) ? <span className="rx-nofilm">{NO_STATS}</span>
+                  : r ? <span className="rx-num" style={{ fontSize: 13, maxWidth: '52%' }}>{a}<small>{b}</small></span>
                   : <span className="rx-nofilm">{d.gamesWithStats.has(g.id) ? 'Did not play' : 'No film'}</span>}
               </Link>
               {r && <div className="rx-bar"><Reactions target={`stat:${r.id}`} label={`${person.name} vs ${s.opp}`} /><Tags tags={hashtags(r)} /></div>}

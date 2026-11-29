@@ -26,6 +26,9 @@ export const addLine = (a: Line, s: Partial<Record<StatKey, number>>): Line => {
   a.gp++
   return a
 }
+/** A stat row is an appearance; GP counts every row, including all-zero ones (played, no stats). */
+export const hasStats = (s: Partial<Record<StatKey, number>>) => STAT_KEYS.some(k => s[k])
+export const NO_STATS = 'Played · no stats'
 export const totalTD = (s: Partial<Record<StatKey, number>>) =>
   (s.passing_tds || 0) + (s.receiving_tds || 0) + (s.rushing_tds || 0) + (s.def_td || 0)
 

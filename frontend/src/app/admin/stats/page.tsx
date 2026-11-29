@@ -8,9 +8,10 @@ import { useRhinos, type Rhinos } from '@/hooks/use-rhinos'
 import { api, type Game } from '@/lib/api'
 import { Avatar, ResultBadge, SeasonChips } from '@/components/rx'
 import { AdminPage, SaveState, Stepper } from '@/components/admin-ui'
-import { gameLabel, side, STAT_KEYS, TEAM, type Row, type StatKey } from '@/lib/derive'
+import { gameLabel, hasStats, side, STAT_KEYS, TEAM, type Row, type StatKey } from '@/lib/derive'
 
-type Vals = Partial<Record<StatKey, number>> & { drop_in?: boolean; drop_in_from?: string }
+// played: the appearance itself. A stat row is the appearance, so played=false on a saved row deletes it on Save.
+type Vals = Partial<Record<StatKey, number>> & { drop_in?: boolean; drop_in_from?: string; played?: boolean }
 type Card = { playerId: number; personId?: number; name: string; pending?: boolean }
 const GROUPS: { id: string; label: string; stats: [StatKey, string][] }[] = [
   { id: 'pass', label: 'Passing', stats: [['passes_completed', 'Comp'], ['passes_attempted', 'Att'], ['passing_tds', 'TD'], ['interceptions_thrown', 'INT']] },
@@ -75,6 +76,7 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
   // drop-in never shows up as a roster member.
   const [pending, setPending] = useState<Card[]>([])
   const [adding, setAdding] = useState(false)
+  const [blocked, setBlocked] = useState<number>()
   // roster: everyone on this season's roster plus anyone who already has a row in this game
   const roster = useMemo(() => {
     const out: Card[] = []
@@ -94,6 +96,17 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
   const fromDefault = (pid: number) => base.get(pid)?.drop_in_from ?? (card(pid)?.personId !== undefined ? d.dropIns.get(`${card(pid)?.personId}:${game.season}`) : undefined) ?? ''
   const isDrop = (pid: number) => edits[pid]?.drop_in ?? dropDefault(pid)
   const dropFrom = (pid: number) => edits[pid]?.drop_in_from ?? fromDefault(pid)
+  const statsOn = (pid: number) => hasStats(Object.fromEntries(STAT_KEYS.map(k => [k, val(pid, k)])))
+  const playedDefault = (pid: number) => base.has(pid) || !!card(pid)?.pending
+  // any real stat means they played; otherwise the toggle (or the saved row) decides
+  const played = (pid: number) => statsOn(pid) || (edits[pid]?.played ?? playedDefault(pid))
+  const togglePlayed = (pid: number) => {
+    if (played(pid)) {
+      if (statsOn(pid)) return setBlocked(pid) // blocked, not confirmed: say how instead of deleting real stats
+      if (!base.has(pid)) { setEdits(prev => { const n = { ...prev }; delete n[pid]; return n }); return }
+    }
+    change(pid, 'played', !played(pid))
+  }
   const dirtyIds = [...new Set([...Object.keys(edits).map(Number), ...pending.map(p => p.playerId)])]
   useEffect(() => {
     if (!dirtyIds.length) return
@@ -104,7 +117,8 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
 
   const change = <K extends keyof Vals>(pid: number, k: K, v: NonNullable<Vals[K]>) => {
     if (state.kind !== 'saving') setState({ kind: 'idle' })
-    const was = k === 'drop_in' ? dropDefault(pid) : k === 'drop_in_from' ? fromDefault(pid) : (base.get(pid)?.[k as StatKey] ?? 0)
+    const was = k === 'drop_in' ? dropDefault(pid) : k === 'drop_in_from' ? fromDefault(pid) : k === 'played' ? playedDefault(pid)
+      : (base.get(pid)?.[k as StatKey] ?? 0)
     setEdits(prev => {
       const next = { ...prev, [pid]: { ...prev[pid], [k]: v } }
       if (v === was) delete next[pid][k]
@@ -126,9 +140,10 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
     for (const pid of dirtyIds) {
       const row = base.get(pid)
       const c = card(pid)
-      const body = { ...edits[pid] }
+      const { played: wantPlayed, ...body } = edits[pid] ?? {}
       try {
-        if (row) await api.saveStats(row.id, row.version, body)
+        if (row && wantPlayed === false && !statsOn(pid)) await api.deletePlayerStats(row.id, row.version)
+        else if (row) await api.saveStats(row.id, row.version, body)
         else {
           // drop-in added just now: create their season row on the Rhinos (joins an existing person with the same name)
           const playerId = c?.pending ? (await api.createPlayer({ name: c.name, team_name: TEAM, season: game.season })).data.id : pid
@@ -185,19 +200,25 @@ function GameLog({ d, game }: { d: Rhinos; game: Game }) {
           const has = base.has(p.playerId)
           const dirty = !!edits[p.playerId] || !!p.pending
           const di = isDrop(p.playerId)
+          const pl = played(p.playerId), locked = pl && statsOn(p.playerId)
+          const removing = has && !pl
           return (
             <section key={p.playerId} className={`rx-card rx-logcard${dirty ? ' dirty' : ''}${di ? ' di' : ''}`} aria-label={p.name}>
               <header><Avatar person={person ?? { name: p.name }} size={34} /><b>{p.name}</b>
-                {!has && !dirty && <small className="rx-muted">no stats</small>}{dirty && <small className="rx-dot">unsaved</small>}
+                {dirty && <small className="rx-dot">{removing ? 'removing' : 'unsaved'}</small>}
+                <button type="button" className="rx-ditoggle rx-pltoggle" aria-pressed={pl} aria-disabled={locked || p.pending}
+                  title={locked ? 'Has stats this game. Set them to 0 to remove the appearance.' : p.pending ? 'Added as a drop-in' : 'Played this game (saves even with no stats)'}
+                  onClick={() => { if (!p.pending) togglePlayed(p.playerId) }}>Played</button>
                 <button type="button" className="rx-ditoggle" aria-pressed={di} disabled={p.pending}
                   title={p.pending ? 'Added as a drop-in' : 'Filled in for the Rhinos this game'}
-                  onClick={() => change(p.playerId, 'drop_in', !di)}>Drop-in</button>
+                  onClick={() => { change(p.playerId, 'drop_in', !di); if (!di && !pl) change(p.playerId, 'played', true) }}>Drop-in</button>
               </header>
               {di && <div className="rx-difrom">
                 <label htmlFor={`dif${p.playerId}`}>Usually plays for <small>(optional)</small></label>
                 <input id={`dif${p.playerId}`} className="rx-input" list="rx-teams" maxLength={255} value={dropFrom(p.playerId)}
                   onChange={e => change(p.playerId, 'drop_in_from', e.target.value)} placeholder="Their team" />
               </div>}
+              {locked && blocked === p.playerId && <p className="rx-plnote" role="status">Has stats, so this counts as played. Set them to 0 to remove the appearance.</p>}
               {groups.map(g => (
                 <div key={g.id} className="rx-steps">
                   {group === 'all' && <div className="rx-steps-h">{g.label}</div>}
