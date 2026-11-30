@@ -124,13 +124,13 @@ export default function PlayerPage() {
       <div className="rx-sec">Season by season</div>
       <div className="rx-card rx-table">
         <table>
-          <thead><tr><th>Season</th><th>GP</th><th>Pass TD</th><th>Cmp%</th><th>INT thr</th><th>Rec</th><th>Rec TD</th><th>Rush TD</th><th>INT</th><th>PBU</th><th>Pulls</th></tr></thead>
+          <thead><tr><th>Season</th><th>GP</th><th>Pass TD</th><th>INT thr</th><th>Cmp%</th><th>Rec</th><th>Rec TD</th><th>Rush TD</th><th>INT</th><th>PBU</th><th>Pulls</th></tr></thead>
           <tbody>
             {seasons.map(s => {
               const l = mine.filter(r => d.gameById.get(r.game_id)?.season === s).reduce(addLine, emptyLine())
-              return <tr key={s}><td>S{s}{dropSeasons.includes(s) && <DropIn short from={d.dropIns.get(diKey(s))} />}</td><td>{l.gp}</td><td>{l.passing_tds}</td><td>{pct(l.passes_completed, l.passes_attempted)}</td><td>{l.passes_attempted ? l.interceptions_thrown : '—'}</td><td>{l.receptions}</td><td>{l.receiving_tds}</td><td>{l.rushing_tds}</td><td>{l.interceptions}</td><td>{l.pass_breakups}</td><td>{l.flag_pulls}</td></tr>
+              return <tr key={s}><td>S{s}{dropSeasons.includes(s) && <DropIn short from={d.dropIns.get(diKey(s))} />}</td><td>{l.gp}</td><td>{l.passing_tds}</td><td>{l.passes_attempted ? l.interceptions_thrown : '—'}</td><td>{pct(l.passes_completed, l.passes_attempted)}</td><td>{l.receptions}</td><td>{l.receiving_tds}</td><td>{l.rushing_tds}</td><td>{l.interceptions}</td><td>{l.pass_breakups}</td><td>{l.flag_pulls}</td></tr>
             })}
-            <tr className="rx-tot"><td>Career</td><td>{career.gp}</td><td>{career.passing_tds}</td><td>{pct(career.passes_completed, career.passes_attempted)}</td><td>{career.passes_attempted ? career.interceptions_thrown : '—'}</td><td>{career.receptions}</td><td>{career.receiving_tds}</td><td>{career.rushing_tds}</td><td>{career.interceptions}</td><td>{career.pass_breakups}</td><td>{career.flag_pulls}</td></tr>
+            <tr className="rx-tot"><td>Career</td><td>{career.gp}</td><td>{career.passing_tds}</td><td>{career.passes_attempted ? career.interceptions_thrown : '—'}</td><td>{pct(career.passes_completed, career.passes_attempted)}</td><td>{career.receptions}</td><td>{career.receiving_tds}</td><td>{career.rushing_tds}</td><td>{career.interceptions}</td><td>{career.pass_breakups}</td><td>{career.flag_pulls}</td></tr>
           </tbody>
         </table>
       </div>
