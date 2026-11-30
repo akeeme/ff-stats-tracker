@@ -103,7 +103,7 @@ export default function PlayerPage() {
           <div className="rx-tile"><b>{line.gp}</b><span>Games</span><em>{res.W}-{res.L}{res.T ? `-${res.T}` : ''} in games played</em></div>
           <div className="rx-tile"><b>{totalTD(line)}</b><span>Total TD</span><em>{(totalTD(line) / line.gp).toFixed(1)} / game</em></div>
           {line.passes_attempted > 0
-            ? <div className="rx-tile"><b>{line.passing_tds}</b><span>Pass TD</span><em>{line.passes_completed}/{line.passes_attempted} · {pct(line.passes_completed, line.passes_attempted)}</em></div>
+            ? <div className="rx-tile"><b>{line.passing_tds}</b><span>Pass TD</span><em>{line.passes_completed}/{line.passes_attempted} · {pct(line.passes_completed, line.passes_attempted)}</em><em>{line.interceptions_thrown} INT thrown</em></div>
             : <div className="rx-tile"><b>{pct(line.receptions, line.targets)}</b><span>Catch %</span><em>{line.receptions}/{line.targets}</em></div>}
           <div className="rx-tile"><b>{line.receiving_tds}</b><span>Rec TD</span><em>{line.receptions} rec</em></div>
           <div className="rx-tile"><b>{line.rushing_tds}</b><span>Rush TD</span><em>{line.rush_attempts} att</em></div>
@@ -124,13 +124,13 @@ export default function PlayerPage() {
       <div className="rx-sec">Season by season</div>
       <div className="rx-card rx-table">
         <table>
-          <thead><tr><th>Season</th><th>GP</th><th>Pass TD</th><th>Cmp%</th><th>Rec</th><th>Rec TD</th><th>Rush TD</th><th>INT</th><th>PBU</th><th>Pulls</th></tr></thead>
+          <thead><tr><th>Season</th><th>GP</th><th>Pass TD</th><th>INT thr</th><th>Cmp%</th><th>Rec</th><th>Rec TD</th><th>Rush TD</th><th>INT</th><th>PBU</th><th>Pulls</th></tr></thead>
           <tbody>
             {seasons.map(s => {
               const l = mine.filter(r => d.gameById.get(r.game_id)?.season === s).reduce(addLine, emptyLine())
-              return <tr key={s}><td>S{s}{dropSeasons.includes(s) && <DropIn short from={d.dropIns.get(diKey(s))} />}</td><td>{l.gp}</td><td>{l.passing_tds}</td><td>{pct(l.passes_completed, l.passes_attempted)}</td><td>{l.receptions}</td><td>{l.receiving_tds}</td><td>{l.rushing_tds}</td><td>{l.interceptions}</td><td>{l.pass_breakups}</td><td>{l.flag_pulls}</td></tr>
+              return <tr key={s}><td>S{s}{dropSeasons.includes(s) && <DropIn short from={d.dropIns.get(diKey(s))} />}</td><td>{l.gp}</td><td>{l.passing_tds}</td><td>{l.passes_attempted ? l.interceptions_thrown : '—'}</td><td>{pct(l.passes_completed, l.passes_attempted)}</td><td>{l.receptions}</td><td>{l.receiving_tds}</td><td>{l.rushing_tds}</td><td>{l.interceptions}</td><td>{l.pass_breakups}</td><td>{l.flag_pulls}</td></tr>
             })}
-            <tr className="rx-tot"><td>Career</td><td>{career.gp}</td><td>{career.passing_tds}</td><td>{pct(career.passes_completed, career.passes_attempted)}</td><td>{career.receptions}</td><td>{career.receiving_tds}</td><td>{career.rushing_tds}</td><td>{career.interceptions}</td><td>{career.pass_breakups}</td><td>{career.flag_pulls}</td></tr>
+            <tr className="rx-tot"><td>Career</td><td>{career.gp}</td><td>{career.passing_tds}</td><td>{career.passes_attempted ? career.interceptions_thrown : '—'}</td><td>{pct(career.passes_completed, career.passes_attempted)}</td><td>{career.receptions}</td><td>{career.receiving_tds}</td><td>{career.rushing_tds}</td><td>{career.interceptions}</td><td>{career.pass_breakups}</td><td>{career.flag_pulls}</td></tr>
           </tbody>
         </table>
       </div>
