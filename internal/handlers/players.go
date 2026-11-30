@@ -3,13 +3,16 @@ package handlers
 import (
 	"context"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"ff-stats-tracker/internal/models"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5"
 )
 
 func (h *Handlers) CreatePlayer(c *fiber.Ctx) error {
@@ -269,10 +272,30 @@ func (h *Handlers) UpdatePlayer(c *fiber.Ctx) error {
 		})
 	}
 
-	// Check if player exists and get current version
-	var currentVersion int
-	checkQuery := "SELECT version FROM statstracker.players WHERE id = $1 AND is_deleted = false"
-	err = h.db.QueryRow(context.Background(), checkQuery, id).Scan(&currentVersion)
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == "" || utf8.RuneCountInString(name) > 255 {
+			return c.Status(400).JSON(models.PlayerResponse{
+				BaseResponse: models.BaseResponse{Success: false, Message: "Name is required (255 characters max)"},
+			})
+		}
+		req.Name = &name
+	}
+
+	// the row update and the person-name sync commit together
+	ctx := c.Context()
+	tx, err := h.db.Begin(ctx)
+	if err != nil {
+		log.Printf("UpdatePlayer %d begin: %v", id, err)
+		return c.Status(500).JSON(models.PlayerResponse{BaseResponse: models.BaseResponse{Success: false, Message: "Failed to update player"}})
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after commit
+
+	// Check if player exists and get current version (row locked until commit)
+	var currentVersion, personID int
+	var oldName string
+	checkQuery := "SELECT version, name, COALESCE(canonical_player_id, id) FROM statstracker.players WHERE id = $1 AND is_deleted = false FOR UPDATE"
+	err = tx.QueryRow(ctx, checkQuery, id).Scan(&currentVersion, &oldName, &personID)
 	if err != nil {
 		return c.Status(404).JSON(models.PlayerResponse{
 			BaseResponse: models.BaseResponse{
@@ -296,7 +319,7 @@ func (h *Handlers) UpdatePlayer(c *fiber.Ctx) error {
 	if req.TeamName != nil {
 		var teamID int
 		teamQuery := "SELECT id FROM statstracker.teams WHERE name = $1 AND is_deleted = false"
-		err = h.db.QueryRow(context.Background(), teamQuery, *req.TeamName).Scan(&teamID)
+		err = tx.QueryRow(ctx, teamQuery, *req.TeamName).Scan(&teamID)
 		if err != nil {
 			return c.Status(404).JSON(models.PlayerResponse{
 				BaseResponse: models.BaseResponse{
@@ -344,14 +367,23 @@ func (h *Handlers) UpdatePlayer(c *fiber.Ctx) error {
 		UPDATE statstracker.players
 		SET %s
 		WHERE id = $%d AND is_deleted = false
-		RETURNING id, name, team_id, season, is_active, jersey_number, version, is_deleted, created_at, updated_at, deleted_at
+		RETURNING id, name, team_id, season, is_active, jersey_number, canonical_player_id, version, is_deleted, created_at, updated_at, deleted_at
 	`, strings.Join(setParts, ", "), argIndex)
 
 	var player models.Player
-	err = h.db.QueryRow(context.Background(), updateQuery, args...).Scan(
-		&player.ID, &player.Name, &player.TeamID, &player.Season, &player.IsActive, &player.JerseyNumber,
+	err = tx.QueryRow(ctx, updateQuery, args...).Scan(
+		&player.ID, &player.Name, &player.TeamID, &player.Season, &player.IsActive, &player.JerseyNumber, &player.CanonicalPlayerID,
 		&player.Version, &player.IsDeleted, &player.CreatedAt, &player.UpdatedAt, &player.DeletedAt,
 	)
+	if err == nil && req.Name != nil && *req.Name != oldName {
+		err = syncPersonName(ctx, tx, personID, id, oldName, *req.Name)
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		log.Printf("UpdatePlayer %d: %v", id, err)
+	}
 
 	if err != nil {
 		return c.Status(500).JSON(models.PlayerResponse{
@@ -369,6 +401,21 @@ func (h *Handlers) UpdatePlayer(c *fiber.Ctx) error {
 		},
 		Data: &player,
 	})
+}
+
+// syncPersonName: a player row is one season of a person, and the name is the person's. Renaming any season
+// renames the person (people.name, which every public page shows) and that person's other live season rows that
+// still carry the old name. A season row with a different name was named on purpose and is left alone; the
+// nickname and the unused players.display_name are never touched.
+func syncPersonName(ctx context.Context, tx pgx.Tx, personID, playerID int, oldName, newName string) error {
+	if _, err := tx.Exec(ctx, `UPDATE statstracker.people SET name = $2, updated_at = NOW() WHERE id = $1`, personID, newName); err != nil {
+		return err
+	}
+	// version bump: an open edit form for those rows gets a 409 instead of writing the old name back
+	_, err := tx.Exec(ctx, `UPDATE statstracker.players SET name = $3, version = version + 1, updated_at = NOW()
+		WHERE COALESCE(canonical_player_id, id) = $1 AND id <> $2 AND is_deleted = false
+		  AND LOWER(TRIM(name)) = LOWER(TRIM($4))`, personID, playerID, newName, oldName)
+	return err
 }
 
 func (h *Handlers) DeletePlayer(c *fiber.Ctx) error {
