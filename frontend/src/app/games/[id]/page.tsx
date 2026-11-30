@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation'
 import { useRhinos } from '@/hooks/use-rhinos'
 import { DropIn, Loading, PerfCarousel, ResultBadge, Social, TopBar } from '@/components/rx'
 import { Reactions } from '@/components/reactions'
-import { gameLabel, pct, side, statsForGame, topPerformances, type Row, type StatKey } from '@/lib/derive'
+import { gameLabel, hasStats, NO_STATS, pct, side, statsForGame, topPerformances, type Row, type StatKey } from '@/lib/derive'
 
 type Col = { key: StatKey | 'cmp'; label: string }
 const SECTIONS: { title: string; show: (r: Row) => boolean; cols: Col[]; sort: StatKey }[] = [
@@ -29,6 +29,7 @@ export default function GamePage() {
   const s = side(g)
   const rows = statsForGame(d.rows, g.id)
   const top = topPerformances(rows)
+  const noStats = rows.filter(r => !hasStats(r)) // appeared, recorded nothing
   const name = (r: Row) => d.people.get(r.personId)?.name ?? r.player_name
 
   return (
@@ -44,7 +45,8 @@ export default function GamePage() {
         <div className="rx-foot rx-bar"><Reactions target={`game:${g.id}`} label={`Rhinos vs ${s.opp}`} /></div>
       </div>
 
-      {rows.length === 0 ? (
+      {rows.length === noStats.length ? (
+        noStats.length > 0 ? null :
         <div className="rx-card rx-pad" style={{ marginTop: 12, textAlign: 'center' }}>
           <span className="rx-nofilm">No stats recorded (no film)</span>
           <p className="rx-muted" style={{ fontSize: 13, marginTop: 8 }}>The final score counts toward the record; there are no player stats for this one.</p>
@@ -79,6 +81,11 @@ export default function GamePage() {
             </section>
           )
         })}
+      </>}
+      {noStats.length > 0 && <>
+        <div className="rx-sec">{NO_STATS}</div>
+        <div className="rx-card rx-pad rx-alsoplayed">{noStats.map((r, i) => <span key={r.id}>{i > 0 && ', '}
+          <Link href={`/players/${r.personId}`}>{name(r)}</Link>{r.drop_in && <DropIn short from={r.drop_in_from} />}</span>)}</div>
       </>}
 
       <Social g={g} d={d} candidates={top.slice(0, 4).map(r => r.personId)} />
