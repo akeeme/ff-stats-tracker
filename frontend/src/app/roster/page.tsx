@@ -3,8 +3,8 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Avatar, DropIn, Loading, SeasonChips, TopBar } from '@/components/rx'
-import { addLine, emptyLine, hasStats, NO_STATS, statLine } from '@/lib/derive'
+import { Avatar, DropIn, Loading, PartialNote, SeasonChips, TopBar } from '@/components/rx'
+import { addLine, emptyLine, hasStats, NO_STATS, partialNote, statLine } from '@/lib/derive'
 
 export default function RosterPage() {
   const { data: d, error } = useRhinos()
@@ -38,6 +38,7 @@ export default function RosterPage() {
           )
         })}
       </div>
+      <PartialNote text={partialNote(d.rows.filter(r => view === 'career' || d.gameById.get(r.game_id)?.season === view), d.gameById)} />
     </>
   )
 }

@@ -189,6 +189,16 @@ export function statLine(s: Partial<Record<StatKey, number>>): [string, string] 
   return [off.join(' · ') || (def.length ? 'Defense' : '—'), def.join(' · ')]
 }
 
+// Partial film: the stats are real but incomplete, so they count in totals and stay out of per-game averages.
+export const fullFilm = (games?: Map<number, Game>) => (r: { game_id: number }) => !games?.get(r.game_id)?.partial_film
+/** Per-game average to one decimal; "—" when there are no full-film games to average over. */
+export const perGame = (total: number, gp: number) => (gp ? (total / gp).toFixed(1) : '—')
+/** Footnote for a span of stat rows; '' when none of them are from a partial-film game. */
+export function partialNote(rows: { game_id: number }[], games?: Map<number, Game>) {
+  const n = new Set(rows.filter(r => !fullFilm(games)(r)).map(r => r.game_id)).size
+  return n ? `Includes ${n} partial-film game${n > 1 ? 's' : ''}, left out of averages.` : ''
+}
+
 export function lineFor(rows: Row[], personId: number, season?: number, games?: Map<number, Game>): Line {
   return rows.filter(r => r.personId === personId && (season === undefined || games?.get(r.game_id)?.season === season))
     .reduce(addLine, emptyLine())
@@ -202,13 +212,18 @@ export const LEADER_CATS: { key: StatKey | 'total_td'; label: string }[] = [
 ]
 
 export function leaders(rows: Row[], key: StatKey | 'total_td', season?: number, games?: Map<number, Game>, n = 5) {
-  const lines = new Map<number, Line>()
+  const lines = new Map<number, Line>(), full = new Map<number, Line>() // full: only full-film games, for the average
+  const get = (m: Map<number, Line>, id: number) => m.get(id) ?? m.set(id, emptyLine()).get(id)!
   for (const r of rows) {
     if (season !== undefined && games?.get(r.game_id)?.season !== season) continue
-    addLine(lines.get(r.personId) ?? lines.set(r.personId, emptyLine()).get(r.personId)!, r)
+    addLine(get(lines, r.personId), r)
+    if (fullFilm(games)(r)) addLine(get(full, r.personId), r)
   }
   const val = (l: Line) => (key === 'total_td' ? totalTD(l) : l[key])
-  return [...lines].map(([personId, l]) => ({ personId, value: val(l), line: l }))
+  return [...lines].map(([personId, l]) => {
+    const f = full.get(personId) ?? emptyLine()
+    return { personId, value: val(l), line: l, avg: perGame(val(f), f.gp) }
+  })
     .filter(x => x.value > 0).sort((a, b) => b.value - a.value || a.line.gp - b.line.gp).slice(0, n)
 }
 

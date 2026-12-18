@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Avatar, Loading, PerfCarousel, ScoreCard, Social, TopBar } from '@/components/rx'
-import { fmtRecord, gameLabel, leaders, record, side, statsForGame, topPerformances } from '@/lib/derive'
+import { Avatar, Loading, PartialFilm, PartialNote, PerfCarousel, ScoreCard, Social, TopBar } from '@/components/rx'
+import { fmtRecord, gameLabel, leaders, partialNote, record, side, statsForGame, topPerformances } from '@/lib/derive'
 
 const HOME_LEADERS = [
   { key: 'passing_tds', label: 'Pass TD' }, { key: 'receiving_tds', label: 'Rec TD' },
@@ -33,7 +33,7 @@ export default function Home() {
 
       {perfRows.length > 0 && filmed && <>
         <div className="rx-sec">Top performances
-          <small>{filmed.id === latest.id ? gameLabel(filmed) : `from ${gameLabel(filmed)}, S${filmed.season}`}</small></div>
+          <small>{filmed.id === latest.id ? gameLabel(filmed) : `from ${gameLabel(filmed)}, S${filmed.season}`}{filmed.partial_film && <PartialFilm />}</small></div>
         <PerfCarousel rows={perfRows} d={d} />
       </>}
 
@@ -59,6 +59,7 @@ export default function Home() {
           )
         })}
       </div>
+      <PartialNote text={partialNote(d.rows.filter(r => d.gameById.get(r.game_id)?.season === season), d.gameById)} />
 
       <Social g={latest} d={d} candidates={latestRows.length ? topPerformances(latestRows, 4).map(r => r.personId) : []} />
     </>

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Loading, SeasonChips, TopBar } from '@/components/rx'
+import { Loading, SeasonChips, TopBar, PartialFilm } from '@/components/rx'
 import type { Game } from '@/lib/api'
 import { bySchedule, fmtDate, fmtRecord, gameLabel, hasUs, headToHead, isPlayed, record, side, standings, TEAM, when } from '@/lib/derive'
 
@@ -51,7 +51,7 @@ export default function GamesPage() {
           return (
             <Link key={g.id} href={`/games/${g.id}`} className="rx-row">
               <span className={`rx-wl ${s.res}`}>{s.res}</span>
-              <span className="rx-grow"><b>vs {s.opp}</b>
+              <span className="rx-grow"><b>vs {s.opp}{g.partial_film && <PartialFilm />}</b>
                 <small>{gameLabel(g)}{g.game_date ? ` · ${fmtDate(g.game_date)}` : ''} · {d.gamesWithStats.has(g.id) ? 'Box score' : 'No stats (no film)'}</small></span>
               <span className="rx-num">{s.us}-{s.them}</span>
             </Link>

@@ -55,9 +55,10 @@ type GameCreateRequest struct {
 	Team2Score      *int    `json:"team2_score,omitempty"`
 	WinningTeamName *string `json:"winning_team_name,omitempty"`
 	// schedule (all optional; blank = unknown). Scores omitted = not played yet.
-	GameDate  *string `json:"game_date,omitempty"`
-	StartTime *string `json:"start_time,omitempty"`
-	Location  *string `json:"location,omitempty"`
+	GameDate    *string `json:"game_date,omitempty"`
+	StartTime   *string `json:"start_time,omitempty"`
+	Location    *string `json:"location,omitempty"`
+	PartialFilm bool    `json:"partial_film"`
 }
 
 type GameUpdateRequest struct {
@@ -77,6 +78,7 @@ type GameUpdateRequest struct {
 	GameDate        *string `json:"game_date,omitempty"` // "" clears
 	StartTime       *string `json:"start_time,omitempty"`
 	Location        *string `json:"location,omitempty"`
+	PartialFilm     *bool   `json:"partial_film,omitempty"`
 }
 
 // PlayerStats requests
@@ -165,4 +167,3 @@ func (r *PlayerStatsUpdateRequest) Counts() []*int {
 type EndSeasonRequest struct {
 	Season int `json:"season" validate:"required"`
 }
-

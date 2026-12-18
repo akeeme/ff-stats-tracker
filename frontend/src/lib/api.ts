@@ -96,6 +96,7 @@ export interface Game {
   game_date?: string | null; // "2026-11-29", local
   start_time?: string | null; // "19:30", local
   location?: string | null;
+  partial_film?: boolean; // film covers only part of the game
   version: number;
   is_deleted: boolean;
   created_at: string;
@@ -337,6 +338,7 @@ export const api = {
     game_date?: string;
     start_time?: string;
     location?: string;
+    partial_film?: boolean;
   }) {
     const response = await fetch(`${API_BASE_URL}/games`, {
       method: 'POST',

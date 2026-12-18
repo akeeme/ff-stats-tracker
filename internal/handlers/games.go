@@ -130,6 +130,7 @@ func (h *Handlers) CreateGame(c *fiber.Ctx) error {
 		GameDate:      sched[0],
 		StartTime:     sched[1],
 		Location:      sched[2],
+		PartialFilm:   req.PartialFilm,
 		BaseModel: models.BaseModel{
 			Version:   1,
 			IsDeleted: false,
@@ -140,8 +141,8 @@ func (h *Handlers) CreateGame(c *fiber.Ctx) error {
 
 	query := `
 		INSERT INTO statstracker.games (week, league, season, game_type, team1_id, team1_score, team2_id, team2_score, winning_team_id, version, is_deleted, created_at, updated_at,
-			completed, game_date, start_time, location)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::date, $16::time, $17)
+			completed, game_date, start_time, location, partial_film)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::date, $16::time, $17, $18)
 		RETURNING id
 	`
 
@@ -150,7 +151,7 @@ func (h *Handlers) CreateGame(c *fiber.Ctx) error {
 		game.Week, game.League, game.Season, game.GameType, game.Team1ID, game.Team1Score,
 		game.Team2ID, game.Team2Score, game.WinningTeamID,
 		game.Version, game.IsDeleted, game.CreatedAt, game.UpdatedAt,
-		game.Completed, game.GameDate, game.StartTime, game.Location,
+		game.Completed, game.GameDate, game.StartTime, game.Location, game.PartialFilm,
 	).Scan(&id)
 
 	if err != nil {
@@ -216,7 +217,7 @@ func (h *Handlers) GetGames(c *fiber.Ctx) error {
 			&game.ID, &game.Week, &game.League, &game.Season, &game.GameType, &game.Team1ID, &game.Team1Score,
 			&game.Team2ID, &game.Team2Score, &game.WinningTeamID,
 			&game.Version, &game.IsDeleted, &game.CreatedAt, &game.UpdatedAt, &game.DeletedAt,
-			&team1Name, &team2Name, &winningTeamName, &game.Completed, &game.GameDate, &game.StartTime, &game.Location,
+			&team1Name, &team2Name, &winningTeamName, &game.Completed, &game.GameDate, &game.StartTime, &game.Location, &game.PartialFilm,
 		)
 		if err != nil {
 			return c.Status(500).JSON(models.BaseResponse{
@@ -276,7 +277,7 @@ func (h *Handlers) GetGame(c *fiber.Ctx) error {
 		&game.ID, &game.Week, &game.League, &game.Season, &game.Team1ID, &game.Team1Score,
 		&game.Team2ID, &game.Team2Score, &game.WinningTeamID,
 		&game.Version, &game.IsDeleted, &game.CreatedAt, &game.UpdatedAt, &game.DeletedAt,
-		&team1Name, &team2Name, &winningTeamName, &game.Completed, &game.GameDate, &game.StartTime, &game.Location,
+		&team1Name, &team2Name, &winningTeamName, &game.Completed, &game.GameDate, &game.StartTime, &game.Location, &game.PartialFilm,
 	)
 
 	if err != nil {
@@ -467,6 +468,11 @@ func (h *Handlers) UpdateGame(c *fiber.Ctx) error {
 		args = append(args, *req.Completed)
 		argIndex++
 	}
+	if req.PartialFilm != nil {
+		setParts = append(setParts, fmt.Sprintf("partial_film = $%d", argIndex))
+		args = append(args, *req.PartialFilm)
+		argIndex++
+	}
 	sched, err := cleanSchedule(req.GameDate, req.StartTime, req.Location)
 	if err != nil {
 		return fail(c, fiber.NewError(400, err.Error()))
@@ -480,7 +486,7 @@ func (h *Handlers) UpdateGame(c *fiber.Ctx) error {
 	}
 
 	args = append(args, id)
-	
+
 	// Build the complete SET clause by joining all parts
 	setClause := ""
 	for i, part := range setParts {
@@ -489,7 +495,7 @@ func (h *Handlers) UpdateGame(c *fiber.Ctx) error {
 		}
 		setClause += part
 	}
-	
+
 	updateQuery := fmt.Sprintf(`
 		UPDATE statstracker.games 
 		SET %s 
@@ -511,11 +517,11 @@ func (h *Handlers) UpdateGame(c *fiber.Ctx) error {
 			WHEN team1_score > team2_score THEN team1_id WHEN team2_score > team1_score THEN team2_id END
 			WHERE id = $1
 			RETURNING id, week, league, season, team1_id, team1_score, team2_id, team2_score, winning_team_id, version, is_deleted, created_at, updated_at, deleted_at,
-			  completed IS TRUE, to_char(game_date, 'YYYY-MM-DD'), to_char(start_time, 'HH24:MI'), location`, game.ID).Scan(
+			  completed IS TRUE, to_char(game_date, 'YYYY-MM-DD'), to_char(start_time, 'HH24:MI'), location, partial_film`, game.ID).Scan(
 			&game.ID, &game.Week, &game.League, &game.Season, &game.Team1ID, &game.Team1Score,
 			&game.Team2ID, &game.Team2Score, &game.WinningTeamID,
 			&game.Version, &game.IsDeleted, &game.CreatedAt, &game.UpdatedAt, &game.DeletedAt,
-			&game.Completed, &game.GameDate, &game.StartTime, &game.Location,
+			&game.Completed, &game.GameDate, &game.StartTime, &game.Location, &game.PartialFilm,
 		)
 	}
 	if err == nil {
@@ -613,8 +619,8 @@ func (h *Handlers) DeleteGame(c *fiber.Ctx) error {
 	})
 }
 
-// scheduleCols is appended to the game SELECTs (scanned into Completed, GameDate, StartTime, Location).
-const scheduleCols = `g.completed IS TRUE, to_char(g.game_date, 'YYYY-MM-DD'), to_char(g.start_time, 'HH24:MI'), g.location`
+// scheduleCols is appended to the game SELECTs (scanned into Completed, GameDate, StartTime, Location, PartialFilm).
+const scheduleCols = `g.completed IS TRUE, to_char(g.game_date, 'YYYY-MM-DD'), to_char(g.start_time, 'HH24:MI'), g.location, g.partial_film`
 
 // cleanSchedule validates the optional date/time/location. nil or "" -> NULL; nothing here is ever required.
 func cleanSchedule(date, tm, loc *string) ([3]*string, error) {
