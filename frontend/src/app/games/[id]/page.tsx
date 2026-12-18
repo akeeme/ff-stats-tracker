@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { DropIn, Loading, PerfCarousel, ResultBadge, Social, TopBar } from '@/components/rx'
+import { DropIn, Loading, PerfCarousel, ResultBadge, Social, TopBar, PartialFilm } from '@/components/rx'
 import { Reactions } from '@/components/reactions'
 import { gameLabel, hasStats, NO_STATS, pct, side, statsForGame, topPerformances, type Row, type StatKey } from '@/lib/derive'
 
@@ -36,7 +36,7 @@ export default function GamePage() {
     <>
       <TopBar title={`vs ${s.opp}`} back right={`S${g.season} · ${gameLabel(g)}`} />
       <div className="rx-card rx-score" style={{ marginTop: 12 }}>
-        <div className="rx-meta"><span>{g.league} · Season {g.season} · {gameLabel(g)}</span><ResultBadge g={g} /></div>
+        <div className="rx-meta"><span>{g.league} · Season {g.season} · {gameLabel(g)}{g.partial_film && <PartialFilm />}</span><ResultBadge g={g} /></div>
         <div className="rx-teams">
           <span className="rx-team">Rhinos</span>
           <span className="rx-pts">{s.us} <span className="rx-dim">–</span> {s.them}</span>

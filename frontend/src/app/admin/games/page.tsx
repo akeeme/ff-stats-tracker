@@ -179,7 +179,7 @@ function GameForm({ season, teams, game, onDone }: { season: number; teams: Team
     a: game?.team1_name ?? (teams.some(t => t.name === TEAM) ? TEAM : ''), b: game?.team2_name ?? '',
     week: String(game?.week ?? ''), type: (game?.game_type ?? 'regular') as GameType,
     sa: played ? String(game!.team1_score) : '', sb: played ? String(game!.team2_score) : '',
-    date: game?.game_date ?? '', time: game?.start_time ?? '', loc: game?.location ?? '',
+    date: game?.game_date ?? '', time: game?.start_time ?? '', loc: game?.location ?? '', partial: !!game?.partial_film,
   })
   const [err, setErr] = useState('')
   const done = async () => { await qc.invalidateQueries({ queryKey: ['games'] }); onDone() }
@@ -189,7 +189,7 @@ function GameForm({ season, teams, game, onDone }: { season: number; teams: Team
       if (!week || week < 1) throw new Error('Week is required')
       if ((f.sa === '') !== (f.sb === '')) throw new Error('Enter both scores, or leave both blank for a game not played yet')
       const scored = f.sa !== ''
-      const sched = { game_date: f.date, start_time: f.time, location: f.loc.trim() }
+      const sched = { game_date: f.date, start_time: f.time, location: f.loc.trim(), partial_film: f.partial }
       if (!game) {
         if (!f.a || !f.b) throw new Error('Pick both teams')
         if (f.a === f.b) throw new Error('Pick two different teams')
@@ -233,6 +233,10 @@ function GameForm({ season, teams, game, onDone }: { season: number; teams: Team
       </div>
       <label htmlFor={`lc${id}`}>Field / location <small>(optional)</small></label>
       <input id={`lc${id}`} className="rx-input" maxLength={120} value={f.loc} onChange={e => setF({ ...f, loc: e.target.value })} placeholder="e.g. Pier 40, Field 2" />
+      <fieldset className="rx-check"><legend>Film</legend>
+        <label><input type="checkbox" checked={f.partial} onChange={e => setF({ ...f, partial: e.target.checked })} />
+          <span>Partial film</span><small>Counts in totals, left out of averages</small></label>
+      </fieldset>
       <div className="rx-acts">
         <button className="rx-btn" disabled={save.isPending}>{save.isPending ? 'Saving…' : game ? 'Save game' : 'Add game'}</button>
         <button type="button" className="rx-btn ghost" onClick={onDone}>Cancel</button>

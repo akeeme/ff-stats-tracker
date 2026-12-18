@@ -2,7 +2,7 @@
 // Run: node --test src/lib/derive.test.ts   (Node >= 23 strips types natively)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildPeople, careerRank, dropInSeasons, fmtRecord, hasStats, hasUs, lineFor, headToHead, isPlayed, leaders, record, side, standings, statsForGame, topPerformances, when, withPerson } from './derive.ts'
+import { addLine, buildPeople, careerRank, dropInSeasons, emptyLine, fmtRecord, fullFilm, hasStats, hasUs, lineFor, headToHead, isPlayed, leaders, partialNote, perGame, record, side, standings, statsForGame, topPerformances, totalTD, when, withPerson } from './derive.ts'
 
 const g = (id: number, season: number, week: number, us: number, them: number, opp = 'HFB', type = 'regular', home = true) => ({
   id, season, week, game_type: type, league: 'Volo', is_deleted: false,
@@ -112,4 +112,35 @@ test('a zero-stat appearance counts as a game played and in per-game rates', () 
   const top = leaders(rows, 'receiving_tds')[0]
   assert.equal(top.line.gp, 3) // 3 TD over 3 GP = 1.0 / game, zero-stat games included
   assert.equal(leaders(rows, 'flag_pulls').length, 0) // zero-stat rows never make a leaderboard on their own
+})
+
+test('partial film: totals include the game, averages leave it out (numerator and GP)', () => {
+  const gs = [lg(1, 1, 'Rhinos', 30, 'A', 0), lg(2, 2, 'Rhinos', 30, 'A', 0), lg(3, 3, 'Rhinos', 30, 'A', 0, { partial_film: true })]
+  const byId = new Map(gs.map(x => [x.id, x]))
+  const ps = [{ id: 50, name: 'Sam', season: 4, canonical_player_id: 50, is_deleted: false }] as any
+  const rows = withPerson([st(1, 50, 1, { receiving_tds: 2 }), st(2, 50, 2, { receiving_tds: 4 }), st(3, 50, 3, { receiving_tds: 1 })], ps)
+  assert.equal(lineFor(rows, 50, 4, byId).receiving_tds, 7) // season total counts the partial game
+  assert.equal(lineFor(rows, 50, 4, byId).gp, 3)
+  const top = leaders(rows, 'receiving_tds', 4, byId)[0]
+  assert.equal(top.value, 7)
+  assert.equal(top.line.gp, 3)
+  assert.equal(top.avg, '3.0') // (2 + 4) / 2, not 7 / 3
+  const avg = rows.filter(fullFilm(byId)).reduce(addLine, emptyLine())
+  assert.equal(perGame(totalTD(avg), avg.gp), '3.0')
+  assert.equal(partialNote(rows, byId), 'Includes 1 partial-film game, left out of averages.')
+  assert.equal(partialNote(rows.slice(0, 2), byId), '') // no partial game in the span, no footnote
+  assert.equal(leaders(rows, 'receiving_tds')[0].avg, '2.3') // without the game map nothing is partial
+})
+test('partial film: every game partial shows "—", never a divide by zero', () => {
+  const gs = [lg(1, 1, 'Rhinos', 30, 'A', 0, { partial_film: true }), lg(2, 2, 'Rhinos', 30, 'A', 0, { partial_film: true })]
+  const byId = new Map(gs.map(x => [x.id, x]))
+  const ps = [{ id: 50, name: 'Sam', season: 4, canonical_player_id: 50, is_deleted: false }] as any
+  const rows = withPerson([st(1, 50, 1, { interceptions: 1 }), st(2, 50, 2, { interceptions: 2 })], ps)
+  const top = leaders(rows, 'interceptions', 4, byId)[0]
+  assert.equal(top.value, 3)
+  assert.equal(top.avg, '—')
+  const avg = rows.filter(fullFilm(byId)).reduce(addLine, emptyLine())
+  assert.equal(avg.gp, 0)
+  assert.equal(perGame(totalTD(avg), avg.gp), '—')
+  assert.equal(partialNote(rows, byId), 'Includes 2 partial-film games, left out of averages.')
 })

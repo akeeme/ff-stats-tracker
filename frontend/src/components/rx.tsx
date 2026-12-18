@@ -130,6 +130,12 @@ export function DropIn({ from, short }: { from?: string | null; short?: boolean 
   return <span className="rx-di" title={label} aria-label={label}>{short ? 'DI' : 'Drop-in'}{!short && from ? <small> · {from}</small> : null}</span>
 }
 
+/** Film covers only part of this game. Just the label, never which part. */
+export const PartialFilm = () => <span className="rx-nofilm rx-partial">Partial film</span>
+
+/** Footnote under totals/averages that include partial-film games (text from partialNote; '' renders nothing). */
+export const PartialNote = ({ text }: { text: string }) => text ? <p className="rx-pad rx-muted rx-pnote">{text}</p> : null
+
 export function ResultBadge({ g }: { g: Game }) {
   const s = side(g)
   return <span className={`rx-badge ${s.res}`}>{s.res === 'W' ? 'Win' : s.res === 'L' ? 'Loss' : 'Tie'}</span>

@@ -55,9 +55,10 @@ type Game struct {
 	WinningTeamID *int   `json:"winning_team_id" db:"winning_team_id"`
 	Completed     bool   `json:"completed" db:"completed"`
 	// optional schedule fields: "2026-11-29", "19:30", "Pier 40 Field 2"
-	GameDate  *string `json:"game_date" db:"game_date"`
-	StartTime *string `json:"start_time" db:"start_time"`
-	Location  *string `json:"location" db:"location"`
+	GameDate    *string `json:"game_date" db:"game_date"`
+	StartTime   *string `json:"start_time" db:"start_time"`
+	Location    *string `json:"location" db:"location"`
+	PartialFilm bool    `json:"partial_film" db:"partial_film"`
 	BaseModel
 }
 

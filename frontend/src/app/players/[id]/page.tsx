@@ -4,10 +4,10 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Avatar, DropIn, Loading, PhotoUpload, SeasonChips, TopBar } from '@/components/rx'
+import { Avatar, DropIn, Loading, PartialFilm, PartialNote, PhotoUpload, SeasonChips, TopBar } from '@/components/rx'
 import { Reactions, Tags } from '@/components/reactions'
 import { hashtags, profileHashtags } from '@/lib/hashtags'
-import { addLine, careerRank, emptyLine, gameLabel, hasStats, NO_STATS, pct, side, statLine, totalTD, type Row, type StatKey } from '@/lib/derive'
+import { addLine, careerRank, emptyLine, fullFilm, gameLabel, hasStats, NO_STATS, partialNote, pct, perGame, side, statLine, totalTD, type Row, type StatKey } from '@/lib/derive'
 
 const SIG: [StatKey, string][] = [['passing_tds', 'Pass TD'], ['receiving_tds', 'Rec TD'], ['rushing_tds', 'Rush TD'],
   ['interceptions', 'INT'], ['pass_breakups', 'PBU'], ['flag_pulls', 'Flag pulls']]
@@ -31,6 +31,7 @@ export default function PlayerPage() {
   const inView = (r: Row) => view === 'career' || d.gameById.get(r.game_id)?.season === view
   const line = mine.filter(inView).reduce(addLine, emptyLine())
   const career = mine.reduce(addLine, emptyLine())
+  const avg = mine.filter(inView).filter(fullFilm(d.gameById)).reduce(addLine, emptyLine()) // averages skip partial-film games
   const hasSacks = career.sacks > 0 // sack column only for players who have one
   const jersey = [...person.seasons].reverse().find(s => s.jersey)?.jersey
 
@@ -102,7 +103,7 @@ export default function PlayerPage() {
       {line.gp === 0 ? <p className="rx-pad rx-muted">No stats recorded for this season (no film).</p> : (
         <div className="rx-tiles" style={{ marginTop: 8 }}>
           <div className="rx-tile"><b>{line.gp}</b><span>Games</span><em>{res.W}-{res.L}{res.T ? `-${res.T}` : ''} in games played</em></div>
-          <div className="rx-tile"><b>{totalTD(line)}</b><span>Total TD</span><em>{(totalTD(line) / line.gp).toFixed(1)} / game</em></div>
+          <div className="rx-tile"><b>{totalTD(line)}</b><span>Total TD</span><em>{perGame(totalTD(avg), avg.gp)} / game</em></div>
           {line.passes_attempted > 0
             ? <div className="rx-tile"><b>{line.passing_tds}</b><span>Pass TD</span><em>{line.passes_completed}/{line.passes_attempted} · {pct(line.passes_completed, line.passes_attempted)}</em><em>{line.interceptions_thrown} INT thrown</em></div>
             : <div className="rx-tile"><b>{pct(line.receptions, line.targets)}</b><span>Catch %</span><em>{line.receptions}/{line.targets}</em></div>}
@@ -111,6 +112,7 @@ export default function PlayerPage() {
           <div className="rx-tile"><b>{line.interceptions}</b><span>INT (def)</span><em>{line.pass_breakups} PBU · {line.flag_pulls} pulls</em>{line.sacks > 0 && <em>{line.sacks} sack{line.sacks > 1 ? 's' : ''}</em>}</div>
         </div>
       )}
+      {line.gp > 0 && <PartialNote text={partialNote(mine.filter(inView), d.gameById)} />}
 
       {best && bestGame && view === 'career' && <>
         <div className="rx-sec">Best game</div>
@@ -135,6 +137,7 @@ export default function PlayerPage() {
           </tbody>
         </table>
       </div>
+      <PartialNote text={partialNote(mine, d.gameById)} />
 
       <div className="rx-sec">Game log</div>
       <div className="rx-card">
@@ -145,7 +148,7 @@ export default function PlayerPage() {
             <div key={g.id} className="rx-logrow">
               <Link href={`/games/${g.id}`} className="rx-row">
                 <span className={`rx-wl ${s.res}`}>{s.res}</span>
-                <span className="rx-grow"><b>vs {s.opp}{r?.drop_in && <DropIn from={r.drop_in_from} />}</b><small>S{g.season} · {gameLabel(g)} · {s.us}-{s.them}</small></span>
+                <span className="rx-grow"><b>vs {s.opp}{r?.drop_in && <DropIn from={r.drop_in_from} />}{g.partial_film && <PartialFilm />}</b><small>S{g.season} · {gameLabel(g)} · {s.us}-{s.them}</small></span>
                 {r && !hasStats(r) ? <span className="rx-nofilm">{NO_STATS}</span>
                   : r ? <span className="rx-num" style={{ fontSize: 13, maxWidth: '52%' }}>{a}<small>{b}</small></span>
                   : <span className="rx-nofilm">{d.gamesWithStats.has(g.id) ? 'Did not play' : 'No film'}</span>}

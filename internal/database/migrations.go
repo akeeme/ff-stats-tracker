@@ -133,6 +133,8 @@ ALTER TABLE statstracker.player_stats ADD COLUMN IF NOT EXISTS drop_in BOOLEAN D
 ALTER TABLE statstracker.player_stats ADD COLUMN IF NOT EXISTS drop_in_from VARCHAR(255);
 -- standings lock: FALSE = show the stored team W/L (league games may be missing); TRUE = compute from entered games.
 ALTER TABLE statstracker.seasons ADD COLUMN IF NOT EXISTS records_from_games BOOLEAN DEFAULT FALSE NOT NULL;
+-- film covers only part of the game: stats count in totals but stay out of per-game averages.
+ALTER TABLE statstracker.games ADD COLUMN IF NOT EXISTS partial_film BOOLEAN DEFAULT FALSE NOT NULL;
 
 -- one-time move of the old game-only rows: each row is deleted as it is copied, so a restart moves
 -- nothing twice and an un-react is never undone. Rows with an unknown emoji stay where they are.

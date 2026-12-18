@@ -35,6 +35,8 @@ a.rx-card{display:block;color:inherit;text-decoration:none}
 .rx-badge.W{background:rgba(34,197,94,.16);color:var(--rx-win)}.rx-badge.L{background:rgba(239,68,68,.16);color:var(--rx-loss)}.rx-badge.T{background:#2a2d33;color:var(--rx-mut)}
 .rx-badge.gold{background:rgba(245,179,1,.16);color:var(--rx-gold)}
 .rx-nofilm{display:inline-block;font-size:12px;font-weight:700;color:var(--rx-mut);border:1px dashed #3a3d44;border-radius:999px;padding:4px 10px}
+.rx-partial{font-size:11px;padding:1px 8px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.rx-pnote{font-size:12px;padding-top:6px;padding-bottom:0}
 /* performance carousel */
 .rx-carousel{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px 4px;scrollbar-width:none}
 .rx-carousel::-webkit-scrollbar{display:none}

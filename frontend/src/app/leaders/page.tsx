@@ -3,8 +3,8 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRhinos } from '@/hooks/use-rhinos'
-import { Avatar, DropIn, Loading, SeasonChips, TopBar } from '@/components/rx'
-import { LEADER_CATS, leaders } from '@/lib/derive'
+import { Avatar, DropIn, Loading, PartialNote, SeasonChips, TopBar } from '@/components/rx'
+import { LEADER_CATS, leaders, partialNote } from '@/lib/derive'
 
 export default function LeadersPage() {
   const { data: d, error } = useRhinos()
@@ -17,6 +17,7 @@ export default function LeadersPage() {
     <>
       <TopBar title="Leaders" right={view === 'career' ? 'All-time' : `Season ${view}`} />
       <SeasonChips seasons={d.seasons} value={view} onChange={setPick} career />
+      <PartialNote text={partialNote(d.rows.filter(r => season === undefined || d.gameById.get(r.game_id)?.season === season), d.gameById)} />
       {LEADER_CATS.map(c => {
         const list = leaders(d.rows, c.key, season, d.gameById, 5)
         return (
@@ -32,7 +33,7 @@ export default function LeadersPage() {
                   <Link key={x.personId} href={`/players/${x.personId}`} className="rx-row">
                     <span className="rx-muted" style={{ width: 16, fontWeight: 800 }}>{i + 1}</span>
                     <Avatar person={p} size={34} />
-                    <span className="rx-grow"><b>{p?.name}{di > 0 && <DropIn short />}</b><small>{x.line.gp} GP{di ? ` (${di} drop-in)` : ''} · {(x.value / x.line.gp).toFixed(1)} / game</small></span>
+                    <span className="rx-grow"><b>{p?.name}{di > 0 && <DropIn short />}</b><small>{x.line.gp} GP{di ? ` (${di} drop-in)` : ''} · {x.avg} / game</small></span>
                     <span className="rx-num">{x.value}</span>
                   </Link>
                 )
