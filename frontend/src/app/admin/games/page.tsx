@@ -235,7 +235,8 @@ function GameForm({ season, teams, game, onDone }: { season: number; teams: Team
       <input id={`lc${id}`} className="rx-input" maxLength={120} value={f.loc} onChange={e => setF({ ...f, loc: e.target.value })} placeholder="e.g. Pier 40, Field 2" />
       <fieldset className="rx-check"><legend>Film</legend>
         <label><input type="checkbox" checked={f.partial} onChange={e => setF({ ...f, partial: e.target.checked })} />
-          <span>Partial film</span><small>Counts in totals, left out of averages</small></label>
+          <span>Partial film</span></label>
+        <p className="rx-muted" style={{ fontSize: 12, margin: '0 0 4px' }}>Counts in totals, left out of averages.</p>
       </fieldset>
       <div className="rx-acts">
         <button className="rx-btn" disabled={save.isPending}>{save.isPending ? 'Saving…' : game ? 'Save game' : 'Add game'}</button>
